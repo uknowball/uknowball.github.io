@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>You Know Ball?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+/* VOICE: Retro-Arcade, Stadionabend, Aufstiegsgefühl
+   IDEA: eine Reise vom Bolzplatz bis zum Champions-League-Abend – jeder Schuss trägt dich weiter
+   PICTURE: Pixel-Welt auf Canvas: Plätze, Tribünen, Flutlicht, Ball, Spieler, Tor
+   COLOUR and TYPE: Rasengrün, Tafel-Schwarz, LED-Gelb, Lila für seltene Treffer; Press Start 2P + VT323
+   LAYOUT: Szene oben als Bühne, Anzeigetafel darunter, eine Spalte für das Handy */
+:root{color-scheme:dark;--board:#111511;--board2:#1c231c;--led:#ffd23f;--ink:#f4f7ef;--dim:#9fb39a;--rare:#c77dff;--good:#5ee36a;--bad:#ff5a4e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color:var(--ink);font:22px/1.25 "VT323",monospace;overflow-x:clip;min-height:100vh;background:#0c1a0e;
+background-image:repeating-linear-gradient(180deg,#13281a 0 48px,#102214 48px 96px)}
+.px{font-family:"Press Start 2P",monospace}
+.wrap{max-width:620px;margin:0 auto;padding:14px 12px 40px}
+header{text-align:center;margin:4px 0 12px}
+header h1{margin:0;font-size:clamp(20px,6vw,30px);color:var(--led);text-shadow:3px 3px 0 #000}
+.scene{position:relative;aspect-ratio:16/9;border:4px solid #000;box-shadow:0 0 0 4px #4b5a4b,6px 10px 0 4px rgba(0,0,0,.4);background:#000;overflow:hidden}
+.scene canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+.hud{position:absolute;top:6px;left:8px;right:8px;display:flex;justify-content:space-between;gap:8px;font-size:clamp(7px,1.8vw,10px);color:#fff;text-shadow:2px 2px 0 #000;pointer-events:none}
+.pips{display:flex;gap:3px;margin-top:5px}.pips i{width:12px;height:5px;background:#ffffff44}.pips i.on{background:var(--led)}
+.banner{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%) scale(0);font-size:clamp(9px,2.6vw,14px);background:var(--led);color:#111;padding:8px 12px;border:3px solid #000;box-shadow:4px 4px 0 #000;white-space:nowrap;text-align:center;line-height:1.6;pointer-events:none}
+.banner.red{background:var(--bad);color:#fff}.banner.rare{background:var(--rare)}.banner.gold{background:#fff;color:#111}
+.banner.show{animation:pop 1.9s steps(10) forwards}
+@keyframes pop{0%{transform:translate(-50%,-50%) scale(0)}12%{transform:translate(-50%,-50%) scale(1.25)}22%,80%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(-50%,-80%) scale(1);opacity:0}}
+.ppop{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:clamp(14px,4vw,22px);color:var(--led);text-shadow:3px 3px 0 #000;opacity:0;pointer-events:none}
+.ppop.show{animation:up 1.4s steps(8) forwards}
+@keyframes up{0%{opacity:0;transform:translate(-50%,10px)}20%{opacity:1}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-26px)}}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.flash.go{animation:fl .5s steps(4)}@keyframes fl{0%{opacity:.85}100%{opacity:0}}
+.shake{animation:sh .45s steps(6)}@keyframes sh{0%,100%{transform:none}25%{transform:translate(-5px,2px)}50%{transform:translate(5px,-2px)}75%{transform:translate(-3px,0)}}
+.board{background:var(--board);border:4px solid #000;box-shadow:0 0 0 4px #4b5a4b,6px 10px 0 4px rgba(0,0,0,.35);padding:16px 14px;position:relative;margin-top:22px}
+.led{color:var(--led);text-shadow:0 0 6px #ffd23f88}
+.top{display:flex;justify-content:space-between;align-items:center;font-size:10px;gap:8px;margin-bottom:12px}
+.q{font-size:clamp(13px,3.8vw,17px);line-height:1.6;margin:0 0 6px;text-wrap:balance}
+.timer{display:flex;gap:3px;margin:12px 0 4px}.timer i{flex:1;height:12px;background:var(--led)}.timer i.off{background:#333b33}.timer.warn i:not(.off){background:var(--bad)}
+form{display:flex;gap:8px;margin-top:14px}
+input{flex:1;font:24px "VT323",monospace;background:var(--board2);color:var(--ink);border:3px solid #000;box-shadow:inset 0 0 0 2px #4b5a4b;padding:8px 10px;min-height:48px;outline:none}
+input:focus{box-shadow:inset 0 0 0 2px var(--led)}
+button{font:12px "Press Start 2P",monospace;background:var(--led);color:#111;border:3px solid #000;box-shadow:4px 4px 0 #000;padding:12px 14px;min-height:48px;cursor:pointer}
+button:active{transform:translate(3px,3px);box-shadow:1px 1px 0 #000}button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button.ghost{background:#d9e4d4}button.wide{width:100%;margin-top:12px}button:disabled{opacity:.5}
+.hint{color:var(--dim);font-size:20px;margin:10px 0 0}
+.var{text-align:center;padding:26px 0;font-size:13px;line-height:2}
+.var .dots i{display:inline-block;width:10px;height:10px;background:var(--led);margin:0 4px;animation:dt .6s steps(2) infinite}
+.var .dots i:nth-child(2){animation-delay:.2s}.var .dots i:nth-child(3){animation-delay:.4s}
+@keyframes dt{50%{opacity:.15}}
+.res{font-size:12px;line-height:1.8;margin:4px 0 10px}
+.ans{list-style:none;margin:0;padding:0}
+.ans li{position:relative;display:flex;justify-content:space-between;gap:10px;padding:4px 8px;margin:4px 0;background:var(--board2);overflow:hidden;opacity:0;transform:translateX(-12px);transition:opacity .25s,transform .25s}
+.ans li.in{opacity:1;transform:none}
+.ans li .bar{position:absolute;inset:0 auto 0 0;width:0;background:#2c3a2c;transition:width .7s steps(10)}
+.ans li span{position:relative}.ans li.me{outline:3px solid var(--led)}.ans li.me .bar{background:#4a4520}
+.ans li b{font-weight:400;white-space:nowrap}
+.sub{font-size:9px;color:var(--dim);margin:12px 0 6px;line-height:1.6}
+.grid{font-size:28px;letter-spacing:4px;margin:8px 0;text-align:center}
+.big{font-size:clamp(28px,9vw,44px);margin:6px 0;text-align:center}
+.rules{margin:10px 0 0;padding-left:20px}.rules li{margin:4px 0}
+.note{font-size:18px;color:var(--dim);text-align:center;margin-top:16px}
+.toast{color:var(--good);font-size:10px;min-height:16px;margin-top:8px}
+.tag{display:inline-block;padding:3px 6px;font-size:9px;background:var(--rare);color:#111;margin-left:6px;vertical-align:middle}
+.mini{font-size:9px;min-height:36px;padding:8px 10px;box-shadow:3px 3px 0 #000;background:#d9e4d4}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:3px 8px;border:2px solid #000;box-shadow:2px 2px 0 #000;font-size:20px;line-height:1.1;color:#fff;background:#555}
+.chips .chip{opacity:0;transform:scale(.6);transition:opacity .2s,transform .2s steps(3)}.chips .chip.in{opacity:1;transform:none}
+details .chips .chip{opacity:1;transform:none}
+.chip b{font:9px "Press Start 2P",monospace}
+.chip.t10{background:#8d949b}.chip.t30{background:#2f7fd6}.chip.t60{background:#d93b2e}.chip.t85{background:#9a4fdc}.chip.t100{background:#ffd23f;color:#111}
+.chip.t0{background:#2a2f2a;color:#cfd8cb}
+.chip.me{outline:3px solid #fff;outline-offset:1px}
+.chip.big{font-size:24px;padding:6px 10px}.chip.big.t0{font-size:20px}.chip.big b{font-size:11px}
+.legend{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 2px}.legend .chip{font:9px "Press Start 2P",monospace;padding:5px 8px}
+.qas{list-style:none;margin:0;padding:0}.qa{border-top:2px dashed #2f3a2f;padding:12px 0}
+.qn{font-size:10px;line-height:1.7;margin:0 0 8px}
+details summary{cursor:pointer;font-size:9px;color:var(--led);margin-top:10px;padding:8px 0;list-style:none}details summary::-webkit-details-marker{display:none}
+details[open] summary{color:var(--dim)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 4px;text-align:center;font-size:8px}
+.stats div{background:var(--board2);border:2px solid #000;padding:10px 4px;line-height:2}.stats b{display:block;font-size:18px;font-weight:400}
+.howto{margin-top:8px}
+.buy{display:block;text-align:center;text-decoration:none;font-size:12px;background:var(--led);color:#111;border:3px solid #000;box-shadow:4px 4px 0 #000;padding:16px 14px;margin-top:14px}
+.langrow{display:flex;align-items:center;justify-content:center;gap:8px;font-size:9px;color:var(--dim);margin:2px 0 6px}.langrow .mini{min-width:52px}.langrow .mini.on{background:var(--led)}
+.fb{min-height:8px;margin-top:8px}
+.nope{color:var(--bad);font-size:9px;line-height:1.7;animation:nin .3s steps(3)}
+.fbq{color:var(--led);font-size:9px;margin-bottom:6px}
+.enterhint{color:var(--dim);margin-left:6px}.sg.first{outline:3px solid var(--led);outline-offset:1px}
+.sugg{display:flex;flex-wrap:wrap;gap:8px}
+.sg{font:22px "VT323",monospace;background:#fff;color:#111;min-height:44px;padding:6px 12px;animation:nin .3s steps(3)}
+@keyframes nin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+input.bad{box-shadow:inset 0 0 0 2px var(--bad);color:#ffb3ad;animation:wob .45s steps(6)}
+@keyframes wob{0%,100%{transform:none}20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(4px)}}
+@media (prefers-reduced-motion:reduce){.banner.show,.ppop.show,.flash.go,.shake,.var .dots i{animation-duration:.01s}.chips .chip{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1 class="px">YOU KNOW BALL?</h1></header>
+  <div class="scene" id="scene">
+    <canvas id="cv" width="192" height="108" role="img" aria-label="Pixel-Fussballplatz: dein Ball fliegt mit jeder seltenen Antwort weiter"></canvas>
+    <div class="hud px"><div><div id="hudStage">BOLZPLATZ</div><div class="pips" id="pips"></div></div><div id="hudPts" class="led">0 P</div></div>
+    <div class="flash" id="flash"></div>
+    <div class="ppop px" id="ppop"></div>
+    <div class="banner px" id="banner"></div>
+  </div>
+  <main id="app" class="board" aria-live="polite"></main>
+  <p class="note" id="note">Neue Tagesrunde jeden Tag um Mitternacht.</p>
+</div>
+<script>
+{
+const QS=[
+{id:"q0",q:"Nenne ein Land, das die Fussball-WM gewonnen hat.",a:[["Brasilien",30,"brasil|brazil"],["Deutschland",25,"germany|brd|westdeutschland"],["Argentinien",18,"argentina"],["Italien",10,"italia|italy"],["Frankreich",10,"france"],["Spanien",4,"espana|spain"],["Uruguay",2,""],["England",1,""]]},
+{id:"q1",q:"Nenne einen Verein, der die Champions League (bzw. den Landesmeister-Cup) gewonnen hat.",a:[["Real Madrid",28,"real"],["FC Bayern",15,"bayern|bayern munchen"],["FC Barcelona",12,"barcelona|barca"],["Liverpool",8,""],["AC Milan",7,"milan|ac mailand"],["Manchester United",6,"man united|man utd|manu"],["Chelsea",4,""],["Manchester City",3,"man city"],["Inter",3,"inter mailand|internazionale"],["Juventus",3,"juve|juventus turin"],["Ajax",3,"ajax amsterdam"],["Paris Saint-Germain",2,"psg|paris"],["Borussia Dortmund",1.5,"dortmund|bvb"],["FC Porto",1.5,"porto"],["Benfica",1,"benfica lissabon"],["Hamburger SV",0.5,"hsv|hamburg"],["Celtic",0.5,"celtic glasgow"],["Nottingham Forest",0.5,"nottingham"],["Olympique Marseille",0.5,"marseille|om"],["PSV Eindhoven",0.5,"psv|eindhoven"],["Feyenoord",0.3,"feyenoord rotterdam"],["Aston Villa",0.3,"villa"],["Steaua Bukarest",0.2,"steaua"],["Roter Stern Belgrad",0.2,"roter stern|crvena zvezda|red star belgrade"]]},
+{id:"q2",q:"Nenne einen Spieler, der seit 2000 den Ballon d'Or gewonnen hat.",a:[["Lionel Messi",35,"messi"],["Cristiano Ronaldo",30,"ronaldo|cr7"],["Luka Modrić",6,"modric"],["Karim Benzema",5,"benzema"],["Ronaldinho",5,""],["Kaká",4,"kaka"],["Rodri",3,""],["Ousmane Dembélé",3,"dembele"],["Ronaldo Nazário",2,"r9|ronaldo nazario"],["Luís Figo",1,"figo"],["Fabio Cannavaro",1,"cannavaro"],["Andrij Schewtschenko",0.6,"schewtschenko|shevchenko|sevcenko"],["Pavel Nedvěd",0.5,"nedved"],["Michael Owen",0.5,"owen"]]},
+{id:"q3",q:"Nenne einen Verein, der seit 1963 Deutscher Meister (Bundesliga) wurde.",a:[["FC Bayern",35,"bayern|bayern munchen"],["Borussia Dortmund",25,"dortmund|bvb"],["Bayer Leverkusen",8,"leverkusen|bayer 04"],["Werder Bremen",6,"werder|bremen"],["Mönchengladbach",6,"gladbach|borussia monchengladbach"],["VfB Stuttgart",5,"stuttgart"],["Hamburger SV",4,"hsv|hamburg"],["VfL Wolfsburg",3,"wolfsburg"],["1. FC Kaiserslautern",3,"kaiserslautern|fck|lautern"],["1. FC Köln",3,"koln|fc koln|cologne"],["1. FC Nürnberg",1,"nurnberg|der club"],["TSV 1860 München",0.6,"1860|1860 munchen|sechzig"],["Eintracht Braunschweig",0.5,"braunschweig"]]},
+{id:"q4",q:"Nenne einen Spieler, der für die Schweizer Nati gespielt hat.",a:[["Granit Xhaka",25,"xhaka"],["Xherdan Shaqiri",22,"shaqiri|shaq"],["Yann Sommer",12,"sommer"],["Manuel Akanji",8,"akanji"],["Breel Embolo",6,"embolo"],["Alexander Frei",5,"frei|alex frei"],["Stephan Lichtsteiner",4,"lichtsteiner"],["Haris Seferović",3,"seferovic"],["Stéphane Chapuisat",3,"chapuisat"],["Gregor Kobel",2,"kobel"],["Ricardo Rodríguez",2,"rodriguez"],["Remo Freuler",2,"freuler"],["Valon Behrami",2,"behrami"],["Denis Zakaria",1.5,"zakaria"],["Nico Elvedi",1.5,"elvedi"],["Dan Ndoye",1,"ndoye"],["Hakan Yakin",1,"yakin"],["Murat Yakin",1,""],["Gökhan Inler",1,"inler"],["Philippe Senderos",1,"senderos"],["Noah Okafor",1,"okafor"],["Ruben Vargas",1,"vargas"],["Tranquillo Barnetta",0.5,"barnetta"],["Ciriaco Sforza",0.5,"sforza"],["Kubilay Türkyilmaz",0.5,"turkyilmaz"],["Johan Djourou",0.5,"djourou"],["Diego Benaglio",0.5,"benaglio"],["Marco Streller",0.5,"streller"]]},
+{id:"q6",q:"Nenne ein Land, das eine Europameisterschaft gewonnen hat.",a:[["Spanien",25,"spain|espana"],["Deutschland",24,"germany|brd|westdeutschland"],["Frankreich",13,"france"],["Italien",12,"italy|italia"],["Portugal",10,""],["Niederlande",6,"holland|netherlands"],["Griechenland",4,"greece"],["Dänemark",3,"danemark|denmark"],["Sowjetunion",1,"udssr|ussr|sowjetunion"],["Tschechoslowakei",1,"cssr|tschechien"]]},
+{id:"q7",q:"Nenne einen Torhüter, der für den FC Bayern gespielt hat.",a:[["Manuel Neuer",50,"neuer"],["Oliver Kahn",25,"kahn"],["Sepp Maier",8,"maier"],["Sven Ulreich",4,"ulreich"],["Yann Sommer",3,"sommer"],["Alexander Nübel",2,"nubel"],["Hans-Jörg Butt",2,"butt"],["Michael Rensing",2,"rensing"],["Raimond Aumann",1,"aumann"],["Thomas Kraft",0.6,"kraft"],["Jean-Marie Pfaff",0.5,"pfaff"],["Daniel Peretz",0.5,"peretz"]]},
+{id:"q8",q:"Nenne einen Profiverein aus London.",a:[["Arsenal",25,""],["Chelsea",25,""],["Tottenham",20,"spurs|tottenham hotspur"],["West Ham",10,"west ham united"],["Crystal Palace",6,"palace"],["Fulham",5,""],["Brentford",4,""],["QPR",2,"queens park rangers"],["Millwall",2,""],["Charlton",1,"charlton athletic"],["Leyton Orient",0.5,"orient"],["AFC Wimbledon",0.5,"wimbledon"],["Bromley",0.3,""],["Sutton United",0.3,"sutton"],["Barnet",0.3,""]]},
+{id:"q9",q:"Nenne einen Spieler, der seit 1990 bester Torschütze einer WM war.",a:[["Kylian Mbappé",25,"mbappe"],["Miroslav Klose",20,"klose"],["Harry Kane",12,"kane"],["Thomas Müller",12,"muller"],["Ronaldo",10,"ronaldo nazario|r9"],["James Rodríguez",6,"james|rodriguez"],["Davor Šuker",3,"suker"],["David Villa",3,"villa"],["Diego Forlán",2,"forlan"],["Wesley Sneijder",2,"sneijder"],["Salvatore Schillaci",2,"schillaci|toto schillaci"],["Christo Stoitschkow",2,"stoitschkow|stoichkov"],["Oleg Salenko",1,"salenko"]]},
+{id:"q10",q:"Nenne einen Trainer, der den FC Bayern trainiert hat.",a:[["Pep Guardiola",15,"guardiola|pep"],["Jupp Heynckes",15,"heynckes"],["Julian Nagelsmann",12,"nagelsmann"],["Vincent Kompany",12,"kompany"],["Hansi Flick",10,"flick"],["Thomas Tuchel",10,"tuchel"],["Ottmar Hitzfeld",8,"hitzfeld"],["Carlo Ancelotti",5,"ancelotti"],["Louis van Gaal",5,"van gaal|vangaal"],["Jürgen Klinsmann",3,"klinsmann"],["Niko Kovač",3,"kovac"],["Felix Magath",2,"magath"],["Giovanni Trapattoni",2,"trapattoni|trap"],["Otto Rehhagel",1,"rehhagel"],["Udo Lattek",1,"lattek"],["Franz Beckenbauer",1,"beckenbauer"],["Erich Ribbeck",0.5,"ribbeck"]]},
+{id:"q11",q:"Nenne eine Position im Fussball.",a:[["Stürmer",30,"sturmer|angreifer|striker"],["Torwart",25,"torhuter|goalie|keeper|goalkeeper"],["Verteidiger",15,"abwehr|abwehrspieler|defender"],["Mittelfeld",12,"mittelfeldspieler|midfielder"],["Innenverteidiger",3,"iv"],["Aussenverteidiger",2,"ausenverteidiger"],["Libero",2,""],["Sechser",2,"6er|defensives mittelfeld"],["Zehner",2,"10er|offensives mittelfeld"],["Flügelspieler",2,"flugel|flugelspieler|winger|aussenstürmer|aussensturmer"],["Linksverteidiger",1,"lv"],["Rechtsverteidiger",1,"rv"],["Mittelstürmer",1,"mittelsturmer|neuner|9er"],["Spielmacher",0.5,""],["Achter",0.5,"8er"],["Falsche Neun",0.5,"falsche 9"],["Ausputzer",0.3,""],["Schienenspieler",0.3,"wingback"]]},
+{id:"q12",q:"Nenne ein Stadion, in dem ein WM-Finale gespielt wurde.",a:[["Maracanã",25,"maracana"],["Wembley",15,"wembley stadium"],["Olympiastadion Berlin",12,"olympiastadion|berlin"],["Lusail-Stadion",12,"lusail"],["Luschniki",8,"luzhniki|luschniki stadion"],["Aztekenstadion",6,"azteca|estadio azteca|azteken"],["Stade de France",6,""],["Soccer City",5,"fnb stadium"],["Olympiastadion München",4,"munchen|munich"],["MetLife Stadium",3,"metlife"],["Rose Bowl",3,""],["Santiago Bernabéu",2,"bernabeu"],["Stadio Olimpico",2,"olimpico"],["Yokohama",2,"international stadium yokohama|nissan stadium"],["Wankdorf",1,"wankdorfstadion|bern"],["Estadio Monumental",1,"monumental"],["Estadio Centenario",0.5,"centenario"],["Råsunda",0.5,"rasunda"],["Estadio Nacional (Santiago)",0.3,"estadio nacional"],["Stade Olympique de Colombes",0.3,"colombes"]]},
+{id:"q14",q:"Nenne einen Spieler, der für Real Madrid UND den FC Barcelona gespielt hat.",a:[["Luís Figo",30,"figo"],["Ronaldo",15,"ronaldo nazario|r9"],["Luis Enrique",8,""],["Michael Laudrup",8,"laudrup"],["Bernd Schuster",4,"schuster"],["Javier Saviola",3,"saviola"],["Gheorghe Hagi",3,"hagi"],["Robert Prosinečki",2,"prosinecki"],["Albert Celades",0.5,"celades"]]},
+{id:"q15",q:"Nenne einen Spieler, der zu Afrikas Fussballer des Jahres gewählt wurde.",a:[["Mohamed Salah",25,"salah"],["Samuel Eto'o",15,"etoo|eto o"],["Sadio Mané",15,"mane"],["Didier Drogba",12,"drogba"],["Yaya Touré",6,"toure"],["George Weah",5,"weah"],["Victor Osimhen",5,"osimhen"],["Pierre-Emerick Aubameyang",4,"aubameyang"],["Riyad Mahrez",4,"mahrez"],["Ademola Lookman",3,"lookman"],["Nwankwo Kanu",2,"kanu"],["Abédi Pelé",1,"abedi pele|abedi"],["Roger Milla",1,"milla"]]},
+{id:"q16",q:"Nenne einen Verein, der die Europa League bzw. den UEFA-Cup gewonnen hat.",a:[["Sevilla",22,"fc sevilla"],["Eintracht Frankfurt",10,"frankfurt|eintracht|sge"],["Atlético Madrid",8,"atletico|atletico madrid"],["Liverpool",5,""],["Chelsea",4,""],["Inter",4,"inter mailand"],["Juventus",4,"juve"],["Schalke 04",4,"schalke"],["FC Porto",3,"porto"],["Manchester United",3,"man united|manu"],["Tottenham",3,"spurs"],["Atalanta",3,"atalanta bergamo"],["Mönchengladbach",3,"gladbach|borussia monchengladbach"],["Bayer Leverkusen",3,"leverkusen"],["FC Bayern",3,"bayern"],["Villarreal",2,""],["Real Madrid",2,"real"],["Valencia",2,""],["Galatasaray",2,"gala"],["Parma",2,""],["Feyenoord",2,""],["Napoli",1,"neapel|ssc napoli"],["Ajax",1,""],["PSV Eindhoven",1,"psv"],["IFK Göteborg",1,"goteborg|gothenburg"],["Zenit St. Petersburg",1,"zenit"],["Schachtar Donezk",1,"schachtar|shakhtar"],["ZSKA Moskau",1,"zska|cska"],["Ipswich Town",0.5,"ipswich"]]},
+{id:"q17",q:"Nenne einen Spieler aus Deutschlands Weltmeister-Kader 2014.",a:[["Mario Götze",20,"gotze"],["Thomas Müller",18,"muller"],["Manuel Neuer",15,"neuer"],["Philipp Lahm",10,"lahm"],["Bastian Schweinsteiger",10,"schweinsteiger|schweini"],["Miroslav Klose",8,"klose"],["Toni Kroos",8,"kroos"],["Mesut Özil",5,"ozil"],["Mats Hummels",3,"hummels"],["Jérôme Boateng",3,"boateng"],["Lukas Podolski",2,"podolski|poldi"],["Sami Khedira",2,"khedira"],["André Schürrle",2,"schurrle"],["Per Mertesacker",2,"mertesacker"],["Benedikt Höwedes",2,"howedes"],["Christoph Kramer",1,"kramer"],["Julian Draxler",1,"draxler"],["Shkodran Mustafi",0.5,"mustafi"],["Kevin Großkreutz",0.5,"grosskreutz"],["Matthias Ginter",0.5,"ginter"],["Erik Durm",0.5,"durm"],["Roman Weidenfeller",0.3,"weidenfeller"],["Ron-Robert Zieler",0.3,"zieler"]]},
+{id:"q18",q:"Nenne einen Verein, für den Cristiano Ronaldo gespielt hat.",a:[["Real Madrid",35,"real"],["Manchester United",30,"man united|man utd|manu"],["Juventus",15,"juve"],["Al-Nassr",15,"al nassr|alnassr|nassr"],["Sporting Lissabon",5,"sporting|sporting cp"]]},
+{id:"q19",q:"Nenne einen Verein, für den Zlatan Ibrahimović gespielt hat.",a:[["AC Milan",22,"milan|ac mailand"],["Paris Saint-Germain",20,"psg|paris"],["FC Barcelona",14,"barcelona|barca"],["Manchester United",12,"man united|manu"],["Juventus",9,"juve"],["Inter",8,"inter mailand"],["Ajax",6,"ajax amsterdam"],["LA Galaxy",5,"galaxy|los angeles galaxy"],["Malmö FF",4,"malmo|malmo ff"]]},
+{id:"q20",q:"Nenne ein Land, das eine Fussball-WM ausgerichtet hat.",a:[["Katar",18,"qatar"],["Deutschland",18,"germany|brd"],["Brasilien",14,"brazil|brasil"],["Russland",10,"russia"],["USA",6,"vereinigte staaten|amerika"],["Südafrika",5,"sudafrika|south africa"],["Frankreich",5,"france"],["Italien",4,"italy"],["Mexiko",4,"mexico"],["Spanien",3,"spain"],["England",3,""],["Japan",2,""],["Südkorea",2,"sudkorea|korea"],["Argentinien",2,"argentina"],["Kanada",1,"canada"],["Schweiz",1,"switzerland|suisse"],["Schweden",0.8,"sweden"],["Chile",0.5,""],["Uruguay",0.5,""]]},
+{id:"q21",q:"Nenne einen Spitznamen einer Nationalmannschaft.",a:[["Die Mannschaft",18,"mannschaft"],["Seleção",15,"selecao"],["Les Bleus",12,"bleus"],["Three Lions",10,"lions"],["La Albiceleste",8,"albiceleste"],["Squadra Azzurra",8,"azzurri|azzurra"],["La Roja",6,"roja"],["Oranje",5,""],["Nati",5,"schweizer nati"],["Rote Teufel",3,"red devils|diables rouges"],["Socceroos",2,""],["Super Eagles",1.5,""],["Atlaslöwen",1.5,"atlas lions|atlaslowen"],["Samurai Blue",1,""],["El Tri",1,""],["Vatreni",1,""],["Black Stars",0.8,""],["Pharaonen",0.6,"pharaohs"],["Unbezähmbare Löwen",0.5,"indomitable lions|unbezahmbare lowen"],["La Celeste",0.5,"celeste"],["All Whites",0.3,""]]},
+{id:"q22",q:"Nenne einen Verein, der italienischer Meister wurde.",a:[["Juventus",30,"juve"],["Inter",20,"inter mailand"],["AC Milan",18,"milan|ac mailand"],["Napoli",10,"neapel|ssc napoli"],["AS Roma",6,"roma|rom"],["Lazio",4,"lazio rom"],["Fiorentina",2,"florenz"],["Torino",2,"turin|fc torino"],["Sampdoria",1.5,"samp"],["Bologna",1.5,""],["Genoa",1,"genua"],["Cagliari",1,""],["Hellas Verona",1,"verona"],["Pro Vercelli",0.5,"vercelli"]]},
+{id:"n1",q:"Nenne einen Spieler aus Frankreichs Weltmeister-Kader 2018.",a:[["Kylian Mbappé",25,"mbappe"],["Antoine Griezmann",20,"griezmann"],["Paul Pogba",14,"pogba"],["N'Golo Kanté",10,"kante|ngolo kante"],["Hugo Lloris",8,"lloris"],["Olivier Giroud",7,"giroud"],["Raphaël Varane",5,"varane"],["Benjamin Pavard",3,"pavard"],["Ousmane Dembélé",3,"dembele"],["Samuel Umtiti",2,"umtiti"],["Lucas Hernández",2,"hernandez|lucas hernandez"],["Blaise Matuidi",2,"matuidi"],["Corentin Tolisso",1,"tolisso"],["Benjamin Mendy",1,"mendy"],["Presnel Kimpembe",1,"kimpembe"],["Thomas Lemar",1,"lemar"],["Nabil Fekir",1,"fekir"],["Steven N'Zonzi",0.5,"nzonzi|n zonzi"],["Florian Thauvin",0.5,"thauvin"],["Djibril Sidibé",0.4,"sidibe"],["Adil Rami",0.4,"rami"],["Steve Mandanda",0.4,"mandanda"],["Alphonse Areola",0.4,"areola"]]},
+{id:"n2",q:"Nenne einen Spieler aus Argentiniens Weltmeister-Kader 2022.",a:[["Lionel Messi",35,"messi"],["Ángel Di María",12,"di maria|dimaria"],["Emiliano Martínez",9,"emiliano martinez|dibu|dibu martinez"],["Julián Álvarez",8,"alvarez|julian alvarez"],["Lautaro Martínez",7,"lautaro|lautaro martinez"],["Enzo Fernández",5,"enzo|enzo fernandez"],["Rodrigo De Paul",4,"de paul|depaul"],["Alexis Mac Allister",4,"mac allister|macallister"],["Paulo Dybala",4,"dybala"],["Nicolás Otamendi",2,"otamendi"],["Cristian Romero",2,"romero|cuti romero"],["Lisandro Martínez",2,"lisandro|lisandro martinez"],["Leandro Paredes",1.5,"paredes"],["Nahuel Molina",1,"molina"],["Nicolás Tagliafico",1,"tagliafico"],["Papu Gómez",1,"papu gomez|alejandro gomez"],["Ángel Correa",0.6,"correa"],["Marcos Acuña",0.6,"acuna"],["Gonzalo Montiel",0.6,"montiel"],["Germán Pezzella",0.4,"pezzella"],["Juan Foyth",0.4,"foyth"],["Guido Rodríguez",0.4,"guido rodriguez"],["Exequiel Palacios",0.4,"palacios"],["Thiago Almada",0.4,"almada"],["Franco Armani",0.3,"armani"],["Gerónimo Rulli",0.3,"rulli"]]},
+{id:"n3",q:"Nenne einen Spieler aus Spaniens Weltmeister-Kader 2010.",a:[["Andrés Iniesta",20,"iniesta"],["Xavi",15,"xavi hernandez"],["Iker Casillas",13,"casillas"],["Sergio Ramos",12,"ramos"],["David Villa",8,"villa"],["Fernando Torres",7,"torres"],["Carles Puyol",5,"puyol"],["Gerard Piqué",5,"pique"],["Sergio Busquets",4,"busquets"],["Xabi Alonso",4,"alonso"],["Cesc Fàbregas",3,"fabregas|cesc"],["David Silva",2,"silva"],["Pedro",1.5,"pedro rodriguez"],["Juan Mata",1,"mata"],["Jesús Navas",1,"navas|jesus navas"],["Víctor Valdés",1,"valdes"],["Pepe Reina",0.8,"reina"],["Fernando Llorente",0.6,"llorente"],["Joan Capdevila",0.5,"capdevila"],["Álvaro Arbeloa",0.5,"arbeloa"],["Javi Martínez",0.5,"javi martinez"],["Raúl Albiol",0.4,"albiol"],["Carlos Marchena",0.3,"marchena"]]},
+{id:"n4",q:"Nenne einen Spieler aus Brasiliens Weltmeister-Kader 2002.",a:[["Ronaldo",25,"ronaldo nazario|r9"],["Ronaldinho",20,""],["Roberto Carlos",14,"carlos"],["Cafu",12,""],["Rivaldo",10,""],["Kaká",6,"kaka"],["Lúcio",2,"lucio"],["Gilberto Silva",2,"gilberto"],["Marcos",1,""],["Dida",1,""],["Rogério Ceni",1,"ceni|rogerio ceni"],["Denílson",1,"denilson"],["Edmílson",0.6,"edmilson"],["Roque Júnior",0.5,"roque junior"],["Kléberson",0.5,"kleberson"],["Juninho Paulista",0.5,"juninho"],["Belletti",0.4,""],["Edílson",0.4,"edilson"],["Luizão",0.4,"luizao"],["Vampeta",0.4,""],["Ricardinho",0.3,""],["Júnior",0.3,"junior"],["Anderson Polga",0.3,"polga"]]},
+{id:"n5",q:"Nenne einen Spieler aus Italiens Weltmeister-Kader 2006.",a:[["Gianluigi Buffon",20,"buffon"],["Andrea Pirlo",15,"pirlo"],["Fabio Cannavaro",12,"cannavaro"],["Francesco Totti",10,"totti"],["Alessandro Del Piero",9,"del piero|delpiero"],["Marco Materazzi",6,"materazzi"],["Gennaro Gattuso",6,"gattuso"],["Filippo Inzaghi",4,"inzaghi|pippo inzaghi"],["Luca Toni",4,"toni"],["Alessandro Nesta",3,"nesta"],["Daniele De Rossi",3,"de rossi"],["Fabio Grosso",3,"grosso"],["Gianluca Zambrotta",2,"zambrotta"],["Alberto Gilardino",1.5,"gilardino"],["Mauro Camoranesi",1,"camoranesi"],["Andrea Barzagli",1,"barzagli"],["Vincenzo Iaquinta",0.6,"iaquinta"],["Simone Perrotta",0.5,"perrotta"],["Massimo Oddo",0.5,"oddo"],["Angelo Peruzzi",0.4,"peruzzi"],["Simone Barone",0.3,"barone"],["Cristian Zaccardo",0.3,"zaccardo"],["Marco Amelia",0.3,"amelia"]]},
+{id:"n6",q:"Nenne einen Verein, für den Lionel Messi gespielt hat.",a:[["FC Barcelona",70,"barcelona|barca"],["Paris Saint-Germain",20,"psg|paris"],["Inter Miami",10,"miami"]]},
+{id:"n7",q:"Nenne einen Verein, für den Neymar gespielt hat.",a:[["FC Barcelona",40,"barcelona|barca"],["Paris Saint-Germain",35,"psg|paris"],["Santos",14,"fc santos"],["Al-Hilal",11,"al hilal|alhilal|hilal"]]},
+{id:"n8",q:"Nenne einen Verein, für den Robert Lewandowski gespielt hat.",a:[["FC Bayern",42,"bayern|bayern munchen"],["Borussia Dortmund",28,"dortmund|bvb"],["FC Barcelona",26,"barcelona|barca"],["Lech Posen",3,"lech poznan|lech"],["Znicz Pruszków",1,"znicz|pruszkow"]]},
+{id:"n9",q:"Nenne einen Verein, für den Erling Haaland gespielt hat.",a:[["Manchester City",45,"man city|city"],["Borussia Dortmund",30,"dortmund|bvb"],["RB Salzburg",17,"salzburg|red bull salzburg"],["Molde",6,"molde fk"],["Bryne",2,"bryne fk"]]},
+{id:"n10",q:"Nenne einen Verein, für den Kylian Mbappé gespielt hat.",a:[["Paris Saint-Germain",50,"psg|paris"],["Real Madrid",38,"real"],["AS Monaco",12,"monaco"]]},
+{id:"n11",q:"Nenne einen Verein, für den David Beckham gespielt hat.",a:[["Manchester United",45,"man united|manu|man utd"],["Real Madrid",28,"real"],["LA Galaxy",14,"galaxy"],["Paris Saint-Germain",6,"psg|paris"],["AC Milan",5,"milan"],["Preston North End",2,"preston"]]},
+{id:"n12",q:"Nenne einen Verein, für den Thierry Henry gespielt hat.",a:[["Arsenal",55,""],["FC Barcelona",20,"barcelona|barca"],["Juventus",9,"juve"],["AS Monaco",9,"monaco"],["New York Red Bulls",7,"red bulls|ny red bulls|new york"]]},
+{id:"n13",q:"Nenne einen Verein, für den Arjen Robben gespielt hat.",a:[["FC Bayern",50,"bayern"],["Chelsea",18,""],["Real Madrid",16,"real"],["PSV Eindhoven",12,"psv"],["FC Groningen",4,"groningen"]]},
+{id:"n14",q:"Nenne einen Verein, für den Kevin De Bruyne gespielt hat.",a:[["Manchester City",55,"man city|city"],["VfL Wolfsburg",15,"wolfsburg"],["Chelsea",12,""],["Napoli",10,"neapel"],["Werder Bremen",5,"bremen|werder"],["KRC Genk",3,"genk"]]},
+{id:"n15",q:"Nenne einen Verein, für den Luka Modrić gespielt hat.",a:[["Real Madrid",55,"real"],["Tottenham",18,"spurs"],["AC Milan",12,"milan"],["Dinamo Zagreb",12,"dinamo|zagreb"],["Zrinjski Mostar",2,"zrinjski|mostar"],["Inter Zaprešić",1,"zapresic"]]},
+{id:"n16",q:"Nenne einen Verein, für den Toni Kroos gespielt hat.",a:[["Real Madrid",55,"real"],["FC Bayern",37,"bayern"],["Bayer Leverkusen",8,"leverkusen"]]},
+{id:"n17",q:"Nenne einen Verein, den Jürgen Klopp als Trainer betreut hat.",a:[["Liverpool",50,""],["Borussia Dortmund",38,"dortmund|bvb"],["Mainz 05",12,"mainz|fsv mainz"]]},
+{id:"n18",q:"Nenne einen Verein, den Pep Guardiola als Trainer betreut hat.",a:[["Manchester City",48,"man city|city"],["FC Barcelona",32,"barcelona|barca"],["FC Bayern",18,"bayern"],["FC Barcelona B",2,"barcelona b|barca b|barca atletic"]]},
+{id:"n19",q:"Nenne einen Verein, den José Mourinho als Trainer betreut hat.",a:[["Chelsea",30,""],["Real Madrid",18,"real"],["Manchester United",14,"man united|manu"],["Inter",12,"inter mailand"],["FC Porto",8,"porto"],["Tottenham",6,"spurs"],["AS Roma",5,"roma"],["Fenerbahçe",3,"fenerbahce"],["Benfica",3,"benfica lissabon"],["União Leiria",0.5,"leiria|uniao leiria"]]},
+{id:"n20",q:"Nenne ein Team, das Carlo Ancelotti als Trainer betreut hat.",a:[["Real Madrid",35,"real"],["AC Milan",15,"milan"],["FC Bayern",10,"bayern"],["Chelsea",9,""],["Brasilien",8,"brasil|brazil|selecao"],["Paris Saint-Germain",7,"psg|paris"],["Juventus",5,"juve"],["Napoli",4,"neapel"],["Everton",3,""],["Parma",2,""],["Reggiana",0.5,"reggio emilia"]]},
+{id:"n21",q:"Nenne einen Verein, der seit 1992 englischer Meister (Premier League) wurde.",a:[["Manchester City",28,"man city|city"],["Manchester United",26,"man united|manu"],["Liverpool",16,""],["Chelsea",13,""],["Arsenal",10,""],["Leicester City",5,"leicester"],["Blackburn Rovers",2,"blackburn"]]},
+{id:"n22",q:"Nenne einen Verein, der spanischer Meister wurde.",a:[["Real Madrid",40,"real"],["FC Barcelona",35,"barcelona|barca"],["Atlético Madrid",12,"atletico"],["Valencia",4,""],["Athletic Bilbao",3,"bilbao|athletic"],["Deportivo La Coruña",2,"deportivo|la coruna"],["Real Sociedad",2,"sociedad"],["Sevilla",1.5,""],["Real Betis",0.5,"betis"]]},
+{id:"n23",q:"Nenne ein Land, das den Afrika-Cup gewonnen hat.",a:[["Ägypten",22,"agypten|egypt"],["Kamerun",15,"cameroon"],["Senegal",14,""],["Nigeria",12,""],["Elfenbeinküste",10,"elfenbeinkuste|cote divoire|ivory coast"],["Ghana",9,""],["Algerien",7,"algeria"],["Marokko",6,"morocco"],["Tunesien",2,"tunisia"],["Südafrika",2,"sudafrika|south africa"],["Sambia",1,"zambia"],["DR Kongo",0.5,"kongo|zaire|dr congo"],["Äthiopien",0.3,"athiopien|ethiopia"],["Sudan",0.3,""],["Republik Kongo",0.2,"kongo brazzaville"]]},
+{id:"n24",q:"Nenne ein Land, das die Copa América gewonnen hat.",a:[["Argentinien",35,"argentina"],["Brasilien",30,"brazil|brasil"],["Uruguay",15,""],["Chile",8,""],["Kolumbien",4,"colombia"],["Paraguay",3,""],["Peru",3,""],["Bolivien",2,"bolivia"]]},
+{id:"n25",q:"Nenne jemanden, der die WM als Spieler UND als Trainer gewonnen hat.",a:[["Franz Beckenbauer",50,"beckenbauer|kaiser"],["Didier Deschamps",40,"deschamps"],["Mário Zagallo",10,"zagallo"]]},
+{id:"n26",q:"Nenne einen Trainer, der eine Weltmeisterschaft gewonnen hat.",a:[["Joachim Löw",25,"low|jogi low|jogi"],["Didier Deschamps",18,"deschamps"],["Lionel Scaloni",12,"scaloni"],["Franz Beckenbauer",10,"beckenbauer"],["Vicente del Bosque",8,"del bosque"],["Marcello Lippi",6,"lippi"],["Luiz Felipe Scolari",6,"scolari|felipao"],["Carlos Alberto Parreira",3,"parreira"],["Mário Zagallo",2,"zagallo"],["Helmut Schön",2,"schon"],["Sepp Herberger",2,"herberger"],["César Luis Menotti",1,"menotti"],["Carlos Bilardo",1,"bilardo"],["Enzo Bearzot",1,"bearzot"],["Alf Ramsey",1,"ramsey"],["Vittorio Pozzo",0.5,"pozzo"],["Vicente Feola",0.3,"feola"],["Aymoré Moreira",0.2,"moreira"],["Juan López",0.2,"juan lopez"],["Alberto Suppici",0.2,"suppici"],["Aimé Jacquet",1,"jacquet|aime jacquet"]]},
+{id:"n27",q:"Nenne einen Trainer, der seit 2000 die Champions League gewonnen hat.",a:[["Carlo Ancelotti",20,"ancelotti"],["Pep Guardiola",18,"guardiola|pep"],["Zinédine Zidane",15,"zidane|zizou"],["Jürgen Klopp",10,"klopp"],["Jupp Heynckes",8,"heynckes"],["José Mourinho",8,"mourinho"],["Hansi Flick",6,"flick"],["Luis Enrique",5,""],["Alex Ferguson",4,"ferguson"],["Thomas Tuchel",4,"tuchel"],["Frank Rijkaard",2,"rijkaard"],["Rafael Benítez",2,"benitez|rafa benitez"],["Ottmar Hitzfeld",2,"hitzfeld"],["Vicente del Bosque",1,"del bosque"],["Roberto Di Matteo",1,"di matteo"]]},
+{id:"n28",q:"Nenne einen Spieler mit über 100 Toren in der Champions League.",a:[["Cristiano Ronaldo",50,"ronaldo|cr7"],["Lionel Messi",40,"messi"],["Robert Lewandowski",10,"lewandowski|lewa"]]},
+{id:"n29",q:"Nenne ein Stadion in London.",a:[["Wembley",30,"wembley stadium"],["Stamford Bridge",18,""],["Emirates Stadium",15,"emirates"],["Tottenham Hotspur Stadium",10,"tottenham stadium"],["London Stadium",5,"olympiastadion london|olympic stadium"],["White Hart Lane",4,""],["Highbury",4,""],["Craven Cottage",3,""],["Selhurst Park",3,""],["Upton Park",2,"boleyn ground"],["Brentford Community Stadium",1,"gtech|gtech community stadium"],["Loftus Road",1,""],["The Den",0.6,"den"],["The Valley",0.5,"valley"]]},
+{id:"n30",q:"Nenne eine Stadt, in der WM-Spiele 2006 in Deutschland stattfanden.",a:[["Berlin",22,""],["München",20,"munchen|munich"],["Dortmund",14,""],["Hamburg",8,""],["Köln",7,"koln|cologne"],["Frankfurt",7,""],["Gelsenkirchen",6,"schalke"],["Stuttgart",5,""],["Leipzig",4,""],["Hannover",3,""],["Kaiserslautern",2,"lautern"],["Nürnberg",2,"nurnberg"]]},
+{id:"n31",q:"Nenne eine Stadt, in der EM-Spiele 2024 stattfanden.",a:[["Berlin",22,""],["München",20,"munchen|munich"],["Dortmund",14,""],["Köln",9,"koln|cologne"],["Hamburg",8,""],["Frankfurt",8,""],["Stuttgart",7,""],["Gelsenkirchen",5,"schalke"],["Leipzig",4,""],["Düsseldorf",3,"dusseldorf"]]},
+{id:"n32",q:"Nenne ein Land, das bei der WM 2022 in Katar dabei war.",a:[["Argentinien",12,"argentina"],["Frankreich",11,"france"],["Deutschland",10,"germany"],["Brasilien",9,"brazil|brasil"],["Katar",7,"qatar"],["Spanien",6,"spain"],["England",5,""],["Portugal",5,""],["Marokko",5,"morocco"],["Kroatien",4,"croatia"],["Schweiz",4,"switzerland"],["Niederlande",3,"holland"],["Belgien",3,"belgium"],["Japan",2,""],["USA",2,"amerika"],["Saudi-Arabien",1.5,"saudi arabien|saudi"],["Mexiko",1.5,"mexico"],["Uruguay",1,""],["Senegal",1,""],["Polen",1,"poland"],["Dänemark",1,"danemark"],["Südkorea",1,"sudkorea|korea"],["Kamerun",0.8,"cameroon"],["Serbien",0.8,"serbia"],["Ghana",0.8,""],["Kanada",0.7,"canada"],["Australien",0.7,"australia"],["Ecuador",0.6,""],["Iran",0.6,""],["Wales",0.6,""],["Tunesien",0.5,"tunisia"],["Costa Rica",0.4,""]]},
+{id:"n33",q:"Nenne ein Halbfinal-Team der WM 2022.",a:[["Argentinien",40,"argentina"],["Frankreich",35,"france"],["Kroatien",13,"croatia"],["Marokko",12,"morocco"]]},
+{id:"n34",q:"Nenne einen Bundesliga-Torschützenkönig seit 2010.",a:[["Robert Lewandowski",45,"lewandowski|lewa"],["Harry Kane",30,"kane"],["Pierre-Emerick Aubameyang",7,"aubameyang|auba"],["Niclas Füllkrug",5,"fullkrug"],["Christopher Nkunku",3,"nkunku"],["Mario Gómez",3,"gomez"],["Klaas-Jan Huntelaar",2,"huntelaar"],["Stefan Kießling",2,"kiessling"],["Edin Džeko",1.5,"dzeko"],["Alexander Meier",1,"meier"]]},
+{id:"n35",q:"Nenne einen Premier-League-Torschützenkönig seit 2010.",a:[["Mohamed Salah",30,"salah"],["Erling Haaland",28,"haaland"],["Harry Kane",15,"kane"],["Sergio Agüero",6,"aguero"],["Robin van Persie",5,"van persie"],["Luis Suárez",4,"suarez"],["Jamie Vardy",3,"vardy"],["Heung-min Son",3,"son"],["Didier Drogba",2,"drogba"],["Sadio Mané",2,"mane"],["Pierre-Emerick Aubameyang",1,"aubameyang"],["Dimitar Berbatow",0.5,"berbatow|berbatov"],["Carlos Tévez",0.5,"tevez"]]},
+{id:"n36",q:"Nenne einen Spieler, der in einem WM-Finale (1990–2022) ein Tor geschossen hat.",a:[["Lionel Messi",18,"messi"],["Kylian Mbappé",18,"mbappe"],["Mario Götze",15,"gotze"],["Zinédine Zidane",12,"zidane"],["Andrés Iniesta",8,"iniesta"],["Ronaldo",8,"ronaldo nazario|r9"],["Ángel Di María",5,"di maria"],["Antoine Griezmann",4,"griezmann"],["Paul Pogba",3,"pogba"],["Marco Materazzi",3,"materazzi"],["Andreas Brehme",2,"brehme"],["Ivan Perišić",1.5,"perisic"],["Mario Mandžukić",1,"mandzukic"],["Emmanuel Petit",1,"petit"]]},
+{id:"n37",q:"Nenne einen Spieler, der für Juventus UND Inter gespielt hat.",a:[["Zlatan Ibrahimović",30,"ibrahimovic|zlatan|ibra"],["Andrea Pirlo",15,"pirlo"],["Roberto Baggio",10,"baggio"],["Arturo Vidal",10,"vidal"],["Fabio Cannavaro",8,"cannavaro"],["Patrick Vieira",7,"vieira"],["Christian Vieri",6,"vieri"],["Juan Cuadrado",6,"cuadrado"],["Edgar Davids",4,"davids"]]},
+{id:"n38",q:"Nenne einen Spieler, der für Liverpool UND Real Madrid gespielt hat.",a:[["Trent Alexander-Arnold",30,"alexander arnold|trent|taa"],["Xabi Alonso",22,"alonso"],["Michael Owen",18,"owen"],["Steve McManaman",10,"mcmanaman"],["Álvaro Arbeloa",8,"arbeloa"],["Nicolas Anelka",6,"anelka"],["Nuri Şahin",6,"sahin"]]},
+{id:"n39",q:"Nenne ein Land, das die Frauen-WM gewonnen hat.",a:[["USA",45,"amerika|vereinigte staaten"],["Deutschland",25,"germany"],["Spanien",15,"spain"],["Japan",9,""],["Norwegen",6,"norway"]]},
+{id:"n40",q:"Nenne ein Land, das die Frauen-EM gewonnen hat.",a:[["Deutschland",45,"germany"],["England",30,""],["Niederlande",12,"holland"],["Norwegen",8,"norway"],["Schweden",5,"sweden"]]},
+{id:"n41",q:"Nenne eine Spielerin, die den Ballon d'Or gewonnen hat.",a:[["Alexia Putellas",40,"putellas|alexia"],["Aitana Bonmatí",35,"bonmati|aitana"],["Megan Rapinoe",15,"rapinoe"],["Ada Hegerberg",10,"hegerberg"]]},
+{id:"n42",q:"Nenne ein Land, aus dem ein Ballon-d'Or-Sieger (Männer) kommt.",a:[["Argentinien",18,"argentina"],["Portugal",17,""],["Frankreich",12,"france"],["Brasilien",10,"brazil|brasil"],["Deutschland",9,"germany"],["Niederlande",7,"holland"],["Italien",5,"italy"],["Kroatien",5,"croatia"],["Spanien",4,"spain"],["England",3,""],["Ukraine",2,""],["Tschechien",1.5,"tschechoslowakei"],["Liberia",1.5,""],["Bulgarien",1,"bulgaria"],["Sowjetunion",1,"udssr|russland"],["Dänemark",0.6,"danemark"],["Schottland",0.6,"scotland"],["Nordirland",0.5,"northern ireland"],["Ungarn",0.4,"hungary"]]},
+{id:"n43",q:"Nenne einen Gegenstand aus der Ausrüstung eines Fussballers.",a:[["Fussballschuhe",30,"schuhe|kickschuhe|stollenschuhe|fussballschuh|schuh"],["Trikot",20,"shirt|leibchen"],["Schienbeinschoner",15,"schoner"],["Stutzen",10,"socken|strumpfe"],["Hose",8,"shorts|kurze hose"],["Torwarthandschuhe",6,"handschuhe"],["Kapitänsbinde",3,"binde|kapitansbinde"],["Ball",3,"fussball"],["Stollen",2,""],["Tapes",1,"tape"],["Unterziehhose",0.5,"radlerhose|tights"],["Trainingsjacke",0.5,"jacke"]]},
+{id:"n44",q:"Nenne eine Spielfortsetzung im Fussball.",a:[["Freistoss",28,"freistos"],["Elfmeter",22,"penalty|strafstoss"],["Eckball",18,"ecke|corner"],["Einwurf",14,""],["Anstoss",8,"anstos"],["Abstoss",6,"abstos"],["Schiedsrichterball",2,""],["Indirekter Freistoss",2,"indirekter freistos"]]},
+{id:"n45",q:"Nenne einen Verein, für den Cristiano Ronaldo, Messi ODER Neymar gespielt hat.",a:[["FC Barcelona",30,"barcelona|barca"],["Real Madrid",20,"real"],["Paris Saint-Germain",18,"psg|paris"],["Manchester United",10,"man united|manu"],["Juventus",6,"juve"],["Al-Nassr",6,"al nassr|nassr"],["Inter Miami",4,"miami"],["Santos",3,""],["Al-Hilal",2,"al hilal|hilal"],["Sporting Lissabon",1,"sporting"]]},
+{id:"n46",q:"Nenne einen Profiverein aus Madrid oder Umgebung.",a:[["Real Madrid",50,"real"],["Atlético Madrid",35,"atletico"],["Rayo Vallecano",7,"rayo"],["Getafe",6,""],["Leganés",2,"leganes"]]},
+{id:"n47",q:"Nenne einen Verein aus Istanbul.",a:[["Galatasaray",45,"gala"],["Fenerbahçe",35,"fenerbahce|fener"],["Beşiktaş",17,"besiktas"],["Başakşehir",3,"basaksehir|istanbul basaksehir"]]},
+{id:"n48",q:"Nenne einen Verein aus Lissabon oder Porto.",a:[["Benfica",38,"benfica lissabon"],["FC Porto",32,"porto"],["Sporting Lissabon",25,"sporting|sporting cp"],["Boavista",4,""],["Belenenses",1,""]]},
+{id:"n49",q:"Nenne einen Verein aus Mailand, Rom oder Turin.",a:[["Juventus",28,"juve"],["AC Milan",22,"milan"],["Inter",20,"inter mailand"],["AS Roma",14,"roma"],["Lazio",10,"lazio rom"],["Torino",6,"fc torino"]]},
+{id:"n50",q:"Nenne einen Verein aus dem Ruhrgebiet, der in der Bundesliga gespielt hat.",a:[["Borussia Dortmund",45,"dortmund|bvb"],["Schalke 04",35,"schalke"],["VfL Bochum",12,"bochum"],["MSV Duisburg",4,"duisburg"],["Rot-Weiss Essen",2,"rot weiss essen|essen"],["SG Wattenscheid 09",1,"wattenscheid"],["Rot-Weiß Oberhausen",1,"oberhausen"]]},
+{id:"n51",q:"Nenne einen Rekordmeister einer grossen Liga (England, Spanien, Italien, Deutschland, Frankreich, Niederlande, Portugal, Schottland).",a:[["FC Bayern",30,"bayern"],["Real Madrid",25,"real"],["Juventus",15,"juve"],["Liverpool",6,""],["Manchester United",6,"man united|manu"],["Ajax",6,""],["Paris Saint-Germain",4,"psg|paris"],["Benfica",4,""],["Rangers",3,"glasgow rangers"]]},
+{id:"n53",q:"Nenne einen Spieler, der mindestens dreimal die Champions League gewonnen hat.",a:[["Cristiano Ronaldo",25,"ronaldo|cr7"],["Lionel Messi",15,"messi"],["Luka Modrić",8,"modric"],["Toni Kroos",8,"kroos"],["Karim Benzema",6,"benzema"],["Sergio Ramos",6,"ramos"],["Gareth Bale",4,"bale"],["Marcelo",3,""],["Dani Carvajal",3,"carvajal"],["Andrés Iniesta",3,"iniesta"],["Xavi",2,""],["Casemiro",2,""],["Isco",2,""],["Nacho",1,""],["Clarence Seedorf",2,"seedorf"],["Paolo Maldini",2,"maldini"],["Gerard Piqué",1,"pique"],["Sergio Busquets",1,"busquets"],["Raphaël Varane",1,"varane"],["Keylor Navas",1,"navas"],["Raúl",1,"raul"],["Iker Casillas",1,"casillas"],["Dani Alves",1,"alves|daniel alves"],["Carles Puyol",0.5,"puyol"],["Víctor Valdés",0.4,"valdes"],["Pedro",0.4,"pedro rodriguez"],["Alfredo Di Stéfano",0.6,"di stefano"],["Francisco Gento",0.3,"gento"],["Ferenc Puskás",0.4,"puskas"],["David Alaba",0.5,"alaba"],["Lucas Vázquez",0.5,"lucas vazquez"]]},
+{id:"m1",q:"Nenne einen Verein, für den Zinédine Zidane gespielt hat.",qe:"Name a club Zinédine Zidane played for.",a:[["Real Madrid",45,"real"],["Juventus",35,"juve"],["Girondins Bordeaux",14,"bordeaux"],["AS Cannes",6,"cannes"]]},
+{id:"m2",q:"Nenne einen Verein, für den Ronaldinho gespielt hat.",qe:"Name a club Ronaldinho played for.",a:[["FC Barcelona",45,"barcelona|barca"],["AC Milan",18,"milan"],["Paris Saint-Germain",17,"psg|paris"],["Grêmio",7,"gremio"],["Flamengo",5,""],["Atlético Mineiro",5,"atletico mineiro"],["Fluminense",2,""],["Querétaro",1,"queretaro"]]},
+{id:"m3",q:"Nenne einen Verein, für den Mohamed Salah gespielt hat.",qe:"Name a club Mohamed Salah played for.",a:[["Liverpool",55,""],["AS Roma",15,"roma"],["Chelsea",13,""],["FC Basel",9,"basel"],["Fiorentina",6,"florenz"],["El Mokawloon",2,"arab contractors|mokawloon"]]},
+{id:"m4",q:"Nenne einen Verein, für den Harry Kane gespielt hat.",qe:"Name a club Harry Kane played for.",a:[["Tottenham",50,"spurs"],["FC Bayern",42,"bayern"],["Leicester City",3,"leicester"],["Millwall",2,""],["Norwich City",2,"norwich"],["Leyton Orient",1,"orient"]]},
+{id:"m5",q:"Nenne einen Verein, für den Xherdan Shaqiri gespielt hat.",qe:"Name a club Xherdan Shaqiri played for.",a:[["FC Basel",35,"basel"],["FC Bayern",25,"bayern"],["Liverpool",15,""],["Inter",9,"inter mailand"],["Stoke City",7,"stoke"],["Olympique Lyon",5,"lyon"],["Chicago Fire",4,"chicago"]]},
+{id:"m6",q:"Nenne einen Verein, für den Granit Xhaka gespielt hat.",qe:"Name a club Granit Xhaka played for.",a:[["Arsenal",40,""],["Bayer Leverkusen",25,"leverkusen"],["Mönchengladbach",15,"gladbach|borussia monchengladbach"],["FC Basel",12,"basel"],["Sunderland",8,""]]},
+{id:"m7",q:"Nenne einen Verein, für den Luis Suárez gespielt hat.",qe:"Name a club Luis Suárez played for.",a:[["FC Barcelona",38,"barcelona|barca"],["Liverpool",28,""],["Ajax",12,""],["Atlético Madrid",9,"atletico"],["Inter Miami",6,"miami"],["Nacional",3,"nacional montevideo"],["Grêmio",2,"gremio"],["FC Groningen",2,"groningen"]]},
+{id:"m8",q:"Nenne einen Verein, für den Antoine Griezmann gespielt hat.",qe:"Name a club Antoine Griezmann played for.",a:[["Atlético Madrid",60,"atletico"],["FC Barcelona",28,"barcelona|barca"],["Real Sociedad",12,"sociedad"]]},
+{id:"m9",q:"Nenne einen Verein, für den Didier Drogba gespielt hat.",qe:"Name a club Didier Drogba played for.",a:[["Chelsea",60,""],["Olympique Marseille",12,"marseille|om"],["Galatasaray",10,"gala"],["Shanghai Shenhua",5,"shanghai"],["Montreal Impact",4,"montreal"],["Guingamp",4,"en avant guingamp"],["Le Mans",3,""],["Phoenix Rising",2,"phoenix"]]},
+{id:"m10",q:"Nenne einen Verein, für den Gareth Bale gespielt hat.",qe:"Name a club Gareth Bale played for.",a:[["Real Madrid",50,"real"],["Tottenham",35,"spurs"],["Southampton",8,""],["Los Angeles FC",7,"lafc"]]},
+{id:"m11",q:"Nenne einen Verein, für den Andrea Pirlo gespielt hat.",qe:"Name a club Andrea Pirlo played for.",a:[["AC Milan",40,"milan"],["Juventus",35,"juve"],["Inter",10,"inter mailand"],["Brescia",6,""],["New York City FC",6,"nycfc|new york city"],["Reggina",3,""]]},
+{id:"m12",q:"Nenne einen Trainer von Real Madrid seit 2000.",qe:"Name a Real Madrid manager since 2000.",a:[["Carlo Ancelotti",30,"ancelotti"],["Zinédine Zidane",25,"zidane"],["José Mourinho",15,"mourinho"],["Xabi Alonso",8,"alonso"],["Rafael Benítez",4,"benitez"],["Fabio Capello",3,"capello"],["Vicente del Bosque",3,"del bosque"],["Manuel Pellegrini",2,"pellegrini"],["Julen Lopetegui",2,"lopetegui"],["Bernd Schuster",2,"schuster"],["Santiago Solari",1,"solari"],["Juande Ramos",1,"ramos"],["Carlos Queiroz",1,"queiroz"],["Vanderlei Luxemburgo",0.5,"luxemburgo"],["José Antonio Camacho",0.5,"camacho"],["Mariano García Remón",0.3,"garcia remon"],["Juan Ramón López Caro",0.3,"lopez caro"]]},
+{id:"m13",q:"Nenne einen Trainer von Borussia Dortmund seit 2000.",qe:"Name a Borussia Dortmund manager since 2000.",a:[["Jürgen Klopp",40,"klopp"],["Thomas Tuchel",15,"tuchel"],["Edin Terzić",10,"terzic"],["Lucien Favre",8,"favre"],["Niko Kovač",6,"kovac"],["Marco Rose",5,"rose"],["Nuri Şahin",4,"sahin"],["Matthias Sammer",3,"sammer"],["Peter Bosz",3,"bosz"],["Peter Stöger",2,"stoger"],["Bert van Marwijk",1,"van marwijk"],["Thomas Doll",1,"doll"],["Jürgen Röber",0.5,"rober"]]},
+{id:"m14",q:"Nenne einen Bundestrainer der deutschen Nationalmannschaft.",qe:"Name a head coach of the German national team.",a:[["Joachim Löw",30,"low|jogi"],["Julian Nagelsmann",22,"nagelsmann"],["Hansi Flick",15,"flick"],["Jürgen Klinsmann",8,"klinsmann"],["Franz Beckenbauer",7,"beckenbauer"],["Rudi Völler",6,"voller"],["Berti Vogts",4,"vogts"],["Sepp Herberger",3,"herberger"],["Helmut Schön",2,"schon"],["Erich Ribbeck",2,"ribbeck"],["Jupp Derwall",1,"derwall"]]},
+{id:"m15",q:"Nenne einen englischen Verein, der die Champions League (bzw. den Landesmeister-Cup) gewonnen hat.",qe:"Name an English club that has won the Champions League (or European Cup).",a:[["Liverpool",35,""],["Manchester United",28,"man united|manu"],["Chelsea",15,""],["Manchester City",14,"man city"],["Nottingham Forest",5,"nottingham"],["Aston Villa",3,"villa"]]},
+{id:"m16",q:"Nenne einen deutschen Verein, der im Finale des Landesmeister-Cups bzw. der Champions League stand.",qe:"Name a German club that reached a European Cup or Champions League final.",a:[["FC Bayern",45,"bayern"],["Borussia Dortmund",30,"dortmund|bvb"],["Bayer Leverkusen",10,"leverkusen"],["Hamburger SV",7,"hsv|hamburg"],["Mönchengladbach",5,"gladbach"],["Eintracht Frankfurt",3,"frankfurt|eintracht"]]},
+{id:"m17",q:"Nenne einen Verein, der die Copa Libertadores gewonnen hat.",qe:"Name a club that has won the Copa Libertadores.",a:[["Boca Juniors",25,"boca"],["River Plate",20,"river"],["Flamengo",10,""],["Palmeiras",7,""],["São Paulo",5,"sao paulo"],["Santos",5,""],["Independiente",4,""],["Peñarol",3,"penarol"],["Grêmio",3,"gremio"],["Corinthians",3,""],["Nacional",2,"nacional montevideo"],["Estudiantes",2,"estudiantes de la plata"],["Internacional",2,"inter porto alegre"],["Fluminense",2,""],["Botafogo",2,""],["Atlético Mineiro",1.5,"atletico mineiro"],["Cruzeiro",1.5,""],["Vélez Sarsfield",1,"velez"],["Racing Club",1,"racing"],["Olimpia",1,""],["Colo-Colo",1,"colo colo"],["Atlético Nacional",1,"atletico nacional"],["LDU Quito",0.6,"ldu|liga de quito"],["San Lorenzo",0.6,""],["Vasco da Gama",0.6,"vasco"],["Argentinos Juniors",0.4,"argentinos"],["Once Caldas",0.3,""]]},
+{id:"m18",q:"Nenne einen Verein aus Rio de Janeiro oder São Paulo (Stadt).",qe:"Name a club from the city of Rio de Janeiro or São Paulo.",a:[["Flamengo",30,""],["Corinthians",18,""],["Palmeiras",15,""],["São Paulo",12,"sao paulo fc"],["Fluminense",10,""],["Botafogo",7,""],["Vasco da Gama",7,"vasco"],["Portuguesa",1,""]]},
+{id:"m19",q:"Nenne einen der fünf grossen Vereine Argentiniens.",qe:"Name one of Argentina's 'Big Five' clubs.",a:[["Boca Juniors",45,"boca"],["River Plate",38,"river"],["Independiente",7,""],["Racing Club",6,"racing"],["San Lorenzo",4,""]]},
+{id:"m20",q:"Nenne einen Verein aus Glasgow.",qe:"Name a club from Glasgow.",a:[["Celtic",50,"celtic glasgow"],["Rangers",44,"glasgow rangers"],["Partick Thistle",4,"partick"],["Queen's Park",2,"queens park"]]},
+{id:"m21",q:"Nenne einen Verein, der seit 1980 niederländischer Meister wurde.",qe:"Name a club that has won the Dutch title since 1980.",a:[["Ajax",45,"ajax amsterdam"],["PSV Eindhoven",33,"psv"],["Feyenoord",17,""],["AZ Alkmaar",3,"az"],["FC Twente",2,"twente"]]},
+{id:"m22",q:"Nenne einen Verein, der seit 2000 französischer Meister wurde.",qe:"Name a club that has won the French title since 2000.",a:[["Paris Saint-Germain",45,"psg|paris"],["Olympique Lyon",18,"lyon"],["AS Monaco",10,"monaco"],["Olympique Marseille",9,"marseille|om"],["OSC Lille",7,"lille"],["Girondins Bordeaux",5,"bordeaux"],["Montpellier",3,""],["FC Nantes",3,"nantes"]]},
+{id:"m23",q:"Nenne einen Verein, der portugiesischer Meister wurde.",qe:"Name a club that has won the Portuguese title.",a:[["Benfica",40,""],["FC Porto",33,"porto"],["Sporting Lissabon",23,"sporting"],["Boavista",3,""],["Belenenses",1,""]]},
+{id:"m24",q:"Nenne einen Verein, der türkischer Meister wurde.",qe:"Name a club that has won the Turkish title.",a:[["Galatasaray",40,"gala"],["Fenerbahçe",32,"fenerbahce"],["Beşiktaş",18,"besiktas"],["Trabzonspor",6,""],["Başakşehir",2,"basaksehir"],["Bursaspor",2,""]]},
+{id:"m25",q:"Nenne einen Verein, der seit 2000 österreichischer Meister wurde.",qe:"Name a club that has won the Austrian title since 2000.",a:[["Red Bull Salzburg",45,"salzburg|rb salzburg"],["Rapid Wien",18,"rapid"],["Austria Wien",14,"austria"],["Sturm Graz",14,"sturm"],["FC Tirol",5,"tirol|wacker innsbruck|innsbruck"],["Grazer AK",4,"gak"]]},
+{id:"m26",q:"Nenne einen Gastgeber der WM 2026.",qe:"Name a host country of the 2026 World Cup.",a:[["USA",60,"amerika|vereinigte staaten"],["Mexiko",22,"mexico"],["Kanada",18,"canada"]]},
+{id:"m27",q:"Nenne ein Land, das (bis 2022) im WM-Finale stand, aber nie Weltmeister wurde.",qe:"Name a country that reached a World Cup final (up to 2022) but never won it.",a:[["Niederlande",50,"holland"],["Kroatien",30,"croatia"],["Ungarn",8,"hungary"],["Schweden",7,"sweden"],["Tschechoslowakei",5,"cssr"]]},
+{id:"m28",q:"Nenne ein Stadion in Madrid oder Barcelona.",qe:"Name a stadium in Madrid or Barcelona.",a:[["Santiago Bernabéu",40,"bernabeu"],["Camp Nou",35,"spotify camp nou|nou camp"],["Metropolitano",12,"wanda metropolitano|riyadh air metropolitano"],["Vicente Calderón",5,"calderon"],["Estadi Olímpic Lluís Companys",3,"montjuic|olimpic"],["Campo de Vallecas",2,"vallecas"],["RCDE Stadium",2,"cornella|espanyol stadium"],["Coliseum Alfonso Pérez",1,"coliseum|getafe stadium"]]},
+{id:"m29",q:"Nenne ein Stadion in Mailand, Rom oder Turin.",qe:"Name a stadium in Milan, Rome or Turin.",a:[["San Siro",45,"giuseppe meazza|meazza"],["Stadio Olimpico",28,"olimpico"],["Allianz Stadium",15,"juventus stadium"],["Stadio delle Alpi",6,"delle alpi"],["Stadio Olimpico Grande Torino",4,"grande torino"],["Stadio Flaminio",2,"flaminio"]]},
+{id:"m30",q:"Nenne einen Gründungsverein der Bundesliga (Saison 1963/64).",qe:"Name a founding member of the Bundesliga (1963/64 season).",a:[["Borussia Dortmund",18,"dortmund|bvb"],["Hamburger SV",14,"hsv|hamburg"],["Schalke 04",12,"schalke"],["1. FC Köln",10,"koln"],["Werder Bremen",8,"werder|bremen"],["Eintracht Frankfurt",8,"frankfurt"],["VfB Stuttgart",7,"stuttgart"],["1. FC Kaiserslautern",5,"kaiserslautern"],["1. FC Nürnberg",4,"nurnberg"],["Hertha BSC",4,"hertha"],["TSV 1860 München",3,"1860"],["Eintracht Braunschweig",2,"braunschweig"],["Karlsruher SC",2,"karlsruhe|ksc"],["Meidericher SV",1,"meiderich|msv duisburg|duisburg"],["Preußen Münster",1,"preussen munster|munster"],["1. FC Saarbrücken",1,"saarbrucken"]]},
+{id:"m31",q:"Nenne einen Fussballverein aus Berlin.",qe:"Name a football club from Berlin.",a:[["Hertha BSC",45,"hertha"],["Union Berlin",40,"union|1 fc union"],["BFC Dynamo",6,"dynamo berlin"],["Tennis Borussia",4,"tebe"],["Blau-Weiß 90",3,"blau weiss 90|blau weiss berlin"],["Viktoria Berlin",2,"viktoria"]]},
+{id:"m32",q:"Nenne einen Verein aus Manchester oder Liverpool.",qe:"Name a club from Manchester or Liverpool.",a:[["Manchester United",33,"man united|manu"],["Manchester City",30,"man city"],["Liverpool",27,""],["Everton",10,""]]},
+{id:"m33",q:"Nenne einen Verein aus Paris.",qe:"Name a club from Paris.",a:[["Paris Saint-Germain",80,"psg"],["Paris FC",14,""],["Red Star",6,"red star paris|red star fc"]]},
+{id:"m34",q:"Nenne einen deutschen Ballon-d'Or-Gewinner.",qe:"Name a German Ballon d'Or winner.",a:[["Franz Beckenbauer",35,"beckenbauer"],["Lothar Matthäus",25,"matthaus"],["Gerd Müller",20,"muller"],["Karl-Heinz Rummenigge",12,"rummenigge"],["Matthias Sammer",8,"sammer"]]},
+{id:"m35",q:"Nenne einen niederländischen Ballon-d'Or-Gewinner.",qe:"Name a Dutch Ballon d'Or winner.",a:[["Johan Cruyff",50,"cruyff|cruijff"],["Marco van Basten",35,"van basten"],["Ruud Gullit",15,"gullit"]]},
+{id:"m36",q:"Nenne einen französischen Ballon-d'Or-Gewinner.",qe:"Name a French Ballon d'Or winner.",a:[["Zinédine Zidane",30,"zidane"],["Karim Benzema",22,"benzema"],["Michel Platini",20,"platini"],["Ousmane Dembélé",18,"dembele"],["Jean-Pierre Papin",6,"papin"],["Raymond Kopa",4,"kopa"]]},
+{id:"m37",q:"Nenne einen brasilianischen Ballon-d'Or-Gewinner.",qe:"Name a Brazilian Ballon d'Or winner.",a:[["Ronaldinho",35,""],["Ronaldo",30,"ronaldo nazario|r9"],["Kaká",25,"kaka"],["Rivaldo",10,""]]},
+{id:"m38",q:"Nenne einen Ballon-d'Or-Gewinner, der für Italien spielte.",qe:"Name a Ballon d'Or winner who played for Italy.",a:[["Fabio Cannavaro",35,"cannavaro"],["Roberto Baggio",30,"baggio"],["Paolo Rossi",20,"rossi"],["Gianni Rivera",10,"rivera"],["Omar Sívori",5,"sivori"]]},
+{id:"m39",q:"Nenne einen Spieler, der für den FC Bayern UND Borussia Dortmund gespielt hat.",qe:"Name a player who played for Bayern Munich AND Borussia Dortmund.",a:[["Robert Lewandowski",30,"lewandowski|lewa"],["Mario Götze",25,"gotze"],["Mats Hummels",20,"hummels"],["Niklas Süle",8,"sule"],["Sebastian Rode",4,"rode"],["Torsten Frings",4,"frings"],["Jürgen Kohler",3,"kohler"],["Stefan Reuter",3,"reuter"],["Thomas Helmer",3,"helmer"]]},
+{id:"m40",q:"Nenne einen Spieler, der für den FC Barcelona UND den FC Bayern gespielt hat.",qe:"Name a player who played for Barcelona AND Bayern Munich.",a:[["Robert Lewandowski",40,"lewandowski|lewa"],["Thiago Alcântara",20,"thiago|thiago alcantara"],["Arturo Vidal",15,"vidal"],["Philippe Coutinho",12,"coutinho"],["João Cancelo",7,"cancelo"],["Mark van Bommel",6,"van bommel"]]},
+{id:"m41",q:"Nenne einen Spieler, der für Arsenal UND den FC Barcelona gespielt hat.",qe:"Name a player who played for Arsenal AND Barcelona.",a:[["Thierry Henry",35,"henry"],["Cesc Fàbregas",25,"fabregas|cesc"],["Pierre-Emerick Aubameyang",12,"aubameyang"],["Marc Overmars",8,"overmars"],["Emmanuel Petit",5,"petit"],["Alexander Hleb",5,"hleb"],["Thomas Vermaelen",4,"vermaelen"],["Alex Song",3,"song"],["Giovanni van Bronckhorst",3,"van bronckhorst"]]},
+{id:"m42",q:"Nenne einen Spieler, der für Chelsea UND Real Madrid gespielt hat.",qe:"Name a player who played for Chelsea AND Real Madrid.",a:[["Eden Hazard",30,"hazard"],["Thibaut Courtois",25,"courtois"],["Arjen Robben",10,"robben"],["Claude Makélélé",8,"makelele"],["Mateo Kovačić",8,"kovacic"],["Álvaro Morata",7,"morata"],["Michael Essien",4,"essien"],["Ricardo Carvalho",3,"carvalho"],["Kepa Arrizabalaga",3,"kepa"],["Geremi",2,""]]},
+{id:"m43",q:"Nenne einen Spieler, der für Manchester United UND Real Madrid gespielt hat.",qe:"Name a player who played for Manchester United AND Real Madrid.",a:[["Cristiano Ronaldo",40,"ronaldo|cr7"],["David Beckham",20,"beckham"],["Casemiro",12,""],["Raphaël Varane",10,"varane"],["Ruud van Nistelrooy",8,"van nistelrooy"],["Ángel Di María",6,"di maria"],["Gabriel Heinze",2,"heinze"],["Sergio Reguilón",2,"reguilon"]]},
+{id:"m44",q:"Nenne einen Gewinner der FIFA-Klub-WM (seit 2000).",qe:"Name a FIFA Club World Cup winner (since 2000).",a:[["Real Madrid",35,"real"],["FC Barcelona",15,"barcelona|barca"],["FC Bayern",12,"bayern"],["Chelsea",8,""],["Liverpool",7,""],["Manchester City",6,"man city"],["Manchester United",5,"man united|manu"],["Corinthians",4,""],["AC Milan",3,"milan"],["Inter",2,"inter mailand"],["São Paulo",2,"sao paulo"],["Internacional",1,"inter porto alegre"]]},
+{id:"m45",q:"Nenne einen Gewinner der Jaschin-Trophäe (bester Torhüter, Ballon-d'Or-Gala).",qe:"Name a winner of the Yashin Trophy (best goalkeeper at the Ballon d'Or).",a:[["Emiliano Martínez",35,"emiliano martinez|dibu"],["Thibaut Courtois",25,"courtois"],["Gianluigi Donnarumma",22,"donnarumma"],["Alisson",18,"alisson becker"]]},
+{id:"m46",q:"Nenne einen Sportartikelhersteller, der Fussballtrikots herstellt.",qe:"Name a sportswear brand that makes football kits.",a:[["Adidas",35,""],["Nike",33,""],["Puma",15,""],["New Balance",4,""],["Umbro",3,""],["Kappa",2,""],["Macron",2,""],["Hummel",2,""],["Joma",1.5,""],["Castore",1,""],["Le Coq Sportif",1,"le coq"],["Under Armour",1,""],["Errea",0.5,""],["Lotto",0.5,""],["Mizuno",0.5,""],["Kelme",0.5,""],["Diadora",0.5,""]]},
+{id:"m47",q:"Nenne eine besondere Art, ein Tor zu schiessen.",qe:"Name a special way to score a goal.",a:[["Fallrückzieher",22,"fallruckzieher|bicycle kick|overhead kick|rückzieher|ruckzieher"],["Kopfball",20,"kopfballtor|header"],["Volley",12,"volleyschuss|direktabnahme"],["Elfmeter",10,"penalty"],["Freistoss",10,"freistosstor|free kick"],["Lupfer",6,"heber|chip"],["Eigentor",5,"own goal"],["Distanzschuss",4,"weitschuss|fernschuss|long shot"],["Hackentor",3,"hacke|backheel"],["Seitfallzieher",3,"scissor kick"],["Panenka",2,""],["Abstauber",2,"tap in"],["Olympisches Tor",1,"olimpico|direkter eckball"]]},
+{id:"m48",q:"Nenne eine Spielformation (z. B. 4-4-2).",qe:"Name a team formation (e.g. 4-4-2).",a:[["4-4-2",28,""],["4-3-3",25,""],["4-2-3-1",14,""],["3-5-2",10,""],["3-4-3",7,""],["5-3-2",5,""],["4-1-4-1",3,""],["4-5-1",3,""],["5-4-1",2,""],["4-3-2-1",1,"tannenbaum|christmas tree"],["4-4-1-1",1,""],["3-4-2-1",1,""],["4-1-2-1-2",1,"raute|diamond"],["4-2-2-2",0.5,""]]},
+{id:"m49",q:"Nenne eine Stadt, in der seit 2000 ein Champions-League-Finale stattfand.",qe:"Name a city that has hosted a Champions League final since 2000.",a:[["London",15,""],["Madrid",12,""],["Paris",11,""],["München",10,"munchen|munich"],["Istanbul",9,""],["Berlin",8,""],["Mailand",6,"milan|milano"],["Lissabon",5,"lisbon|lisboa"],["Rom",4,"rome|roma"],["Moskau",3,"moscow"],["Porto",3,""],["Kiew",2,"kyiv|kiev"],["Cardiff",2,""],["Manchester",2,""],["Athen",2,"athens"],["Glasgow",2,""],["Gelsenkirchen",2,""],["Budapest",2,""]]},
+{id:"m50",q:"Nenne ein Land, das eine EM ausgerichtet hat (allein oder als Co-Gastgeber, ohne EM 2020).",qe:"Name a country that hosted a Euro (alone or as co-host, excluding Euro 2020).",a:[["Deutschland",25,"germany"],["Frankreich",18,"france"],["England",9,""],["Portugal",8,""],["Schweiz",7,"switzerland"],["Österreich",7,"osterreich|austria"],["Italien",6,"italy"],["Spanien",5,"spain"],["Polen",4,"poland"],["Ukraine",3,""],["Niederlande",3,"holland"],["Belgien",3,"belgium"],["Schweden",2,"sweden"],["Jugoslawien",1,"yugoslavia"]]},
+{id:"m51",q:"Nenne einen Kapitän der deutschen Nationalmannschaft seit 1990.",qe:"Name a Germany captain since 1990.",a:[["Manuel Neuer",25,"neuer"],["Philipp Lahm",20,"lahm"],["Michael Ballack",15,"ballack"],["Joshua Kimmich",12,"kimmich"],["Oliver Kahn",8,"kahn"],["Lothar Matthäus",7,"matthaus"],["Bastian Schweinsteiger",6,"schweinsteiger"],["İlkay Gündoğan",4,"gundogan"],["Jürgen Klinsmann",2,"klinsmann"],["Oliver Bierhoff",1,"bierhoff"]]},
+{id:"m52",q:"Nenne einen Spieler aus Spaniens Europameister-Kader 2024.",qe:"Name a player from Spain's Euro 2024-winning squad.",a:[["Lamine Yamal",25,"yamal|lamine"],["Rodri",12,""],["Nico Williams",12,"williams|nico"],["Dani Olmo",8,"olmo"],["Pedri",7,""],["Álvaro Morata",6,"morata"],["Dani Carvajal",5,"carvajal"],["Unai Simón",4,"simon|unai simon"],["Marc Cucurella",4,"cucurella"],["Fabián Ruiz",3,"fabian ruiz|fabian"],["Mikel Oyarzabal",3,"oyarzabal"],["Aymeric Laporte",2,"laporte"],["Mikel Merino",2,"merino"],["Martín Zubimendi",2,"zubimendi"],["Jesús Navas",2,"navas"],["Ferran Torres",2,"ferran|torres"],["Joselu",1.5,""],["Nacho",1,""],["Fermín López",1,"fermin|fermin lopez"],["Robin Le Normand",1,"le normand"],["David Raya",1,"raya"],["Álex Grimaldo",0.6,"grimaldo"],["Ayoze Pérez",0.6,"ayoze|ayoze perez"],["Álex Baena",0.5,"baena"],["Dani Vivian",0.4,"vivian"],["Álex Remiro",0.4,"remiro"]]},
+{id:"m53",q:"Nenne einen Torschützenkönig der Champions League seit 2010.",qe:"Name a Champions League top scorer since 2010.",a:[["Cristiano Ronaldo",35,"ronaldo|cr7"],["Lionel Messi",30,"messi"],["Robert Lewandowski",10,"lewandowski"],["Erling Haaland",8,"haaland"],["Karim Benzema",4,"benzema"],["Kylian Mbappé",4,"mbappe"],["Harry Kane",3,"kane"],["Neymar",2,""],["Raphinha",2,""],["Serhou Guirassy",1,"guirassy"]]},
+{id:"m54",q:"Nenne einen Spieler, der seit 1990 als bester Spieler einer WM (Goldener Ball) ausgezeichnet wurde.",qe:"Name a player who won the World Cup Golden Ball since 1990.",a:[["Lionel Messi",40,"messi"],["Luka Modrić",15,"modric"],["Zinédine Zidane",12,"zidane"],["Ronaldo",10,"ronaldo nazario|r9"],["Oliver Kahn",8,"kahn"],["Diego Forlán",6,"forlan"],["Romário",5,"romario"],["Salvatore Schillaci",4,"schillaci"]]},
+{id:"m55",q:"Nenne einen Spieler, der seit 2000 bester Spieler einer EM wurde.",qe:"Name a player of the tournament at a Euro since 2000.",a:[["Andrés Iniesta",20,"iniesta"],["Rodri",18,""],["Antoine Griezmann",15,"griezmann"],["Zinédine Zidane",15,"zidane"],["Xavi",12,""],["Gianluigi Donnarumma",12,"donnarumma"],["Theodoros Zagorakis",8,"zagorakis"]]},
+{id:"m56",q:"Nenne einen Torschützenkönig einer EM seit 2000 (auch geteilt).",qe:"Name a (joint) top scorer at a Euro since 2000.",a:[["Cristiano Ronaldo",22,"ronaldo|cr7"],["Harry Kane",14,"kane"],["Antoine Griezmann",12,"griezmann"],["Jamal Musiala",8,"musiala"],["Dani Olmo",6,"olmo"],["David Villa",6,"villa"],["Fernando Torres",5,"torres"],["Mario Gómez",5,"gomez"],["Patrick Kluivert",4,"kluivert"],["Mario Balotelli",4,"balotelli"],["Cody Gakpo",3,"gakpo"],["Mario Mandžukić",3,"mandzukic"],["Patrik Schick",3,"schick"],["Milan Baroš",2,"baros"],["Savo Milošević",1,"milosevic"],["Alan Dzagoev",1,"dzagoev"],["Georges Mikautadze",1,"mikautadze"],["Ivan Schranz",0.5,"schranz"]]},
+{id:"m57",q:"Nenne eine südamerikanische Nationalmannschaft (CONMEBOL).",qe:"Name a South American national team (CONMEBOL).",a:[["Brasilien",30,"brazil|brasil"],["Argentinien",28,"argentina"],["Uruguay",10,""],["Kolumbien",8,"colombia"],["Chile",7,""],["Peru",5,""],["Ecuador",4,""],["Paraguay",3,""],["Venezuela",3,""],["Bolivien",2,"bolivia"]]},
+{id:"m58",q:"Nenne ein afrikanisches Land, das (bis 2022) an einer WM teilgenommen hat.",qe:"Name an African country that played at a World Cup (up to 2022).",a:[["Kamerun",15,"cameroon"],["Nigeria",14,""],["Senegal",12,""],["Marokko",12,"morocco"],["Ghana",11,""],["Ägypten",9,"agypten|egypt"],["Elfenbeinküste",7,"elfenbeinkuste|ivory coast|cote divoire"],["Südafrika",6,"sudafrika|south africa"],["Tunesien",6,"tunisia"],["Algerien",5,"algeria"],["Angola",1,""],["Togo",1,""],["Zaire",1,"dr kongo|kongo"]]},
+{id:"m59",q:"Nenne ein asiatisches Land, das (bis 2022) an einer WM teilgenommen hat.",qe:"Name an Asian country that played at a World Cup (up to 2022).",a:[["Japan",25,""],["Südkorea",22,"sudkorea|korea|south korea"],["Saudi-Arabien",14,"saudi arabien|saudi arabia"],["Iran",10,""],["Katar",9,"qatar"],["Australien",7,"australia"],["China",5,""],["Nordkorea",3,"north korea"],["Irak",1.5,"iraq"],["Kuwait",1,""],["Vereinigte Arabische Emirate",1,"vae|uae|emirate"],["Israel",0.6,""],["Indonesien",0.4,"indonesia|niederlandisch indien"]]},
+{id:"m60",q:"Nenne einen Gewinner des Goldenen Schuhs (bester Torschütze Europas) seit 2010.",qe:"Name a European Golden Shoe winner since 2010.",a:[["Lionel Messi",30,"messi"],["Cristiano Ronaldo",22,"ronaldo|cr7"],["Robert Lewandowski",12,"lewandowski"],["Harry Kane",10,"kane"],["Erling Haaland",8,"haaland"],["Luis Suárez",6,"suarez"],["Kylian Mbappé",5,"mbappe"],["Ciro Immobile",3,"immobile"]]}
+];
+const QE={q0:"Name a country that has won the World Cup.",q1:"Name a club that has won the Champions League (or European Cup).",q2:"Name a player who has won the Ballon d'Or since 2000.",q3:"Name a club that has won the Bundesliga since 1963.",q4:"Name a player who has played for Switzerland.",q6:"Name a country that has won the European Championship.",q7:"Name a goalkeeper who has played for Bayern Munich.",q8:"Name a professional club from London.",q9:"Name a player who was top scorer at a World Cup since 1990.",q10:"Name a manager who has coached Bayern Munich.",q11:"Name a position in football.",q12:"Name a stadium that has hosted a World Cup final.",q14:"Name a player who has played for Real Madrid AND Barcelona.",q15:"Name a player who has been African Footballer of the Year.",q16:"Name a club that has won the Europa League or UEFA Cup.",q17:"Name a player from Germany's 2014 World Cup-winning squad.",q18:"Name a club Cristiano Ronaldo has played for.",q19:"Name a club Zlatan Ibrahimović has played for.",q20:"Name a country that has hosted the World Cup.",q21:"Name a national team nickname.",q22:"Name a club that has won Serie A (Italian champions).",
+n1:"Name a player from France's 2018 World Cup-winning squad.",n2:"Name a player from Argentina's 2022 World Cup-winning squad.",n3:"Name a player from Spain's 2010 World Cup-winning squad.",n4:"Name a player from Brazil's 2002 World Cup-winning squad.",n5:"Name a player from Italy's 2006 World Cup-winning squad.",n6:"Name a club Lionel Messi has played for.",n7:"Name a club Neymar has played for.",n8:"Name a club Robert Lewandowski has played for.",n9:"Name a club Erling Haaland has played for.",n10:"Name a club Kylian Mbappé has played for.",n11:"Name a club David Beckham has played for.",n12:"Name a club Thierry Henry has played for.",n13:"Name a club Arjen Robben has played for.",n14:"Name a club Kevin De Bruyne has played for.",n15:"Name a club Luka Modrić has played for.",n16:"Name a club Toni Kroos has played for.",n17:"Name a club Jürgen Klopp has managed.",n18:"Name a club Pep Guardiola has managed.",n19:"Name a club José Mourinho has managed.",n20:"Name a team Carlo Ancelotti has managed.",n21:"Name a club that has won the Premier League (since 1992).",n22:"Name a club that has won La Liga.",n23:"Name a country that has won the Africa Cup of Nations.",n24:"Name a country that has won the Copa América.",n25:"Name someone who won the World Cup as a player AND as a manager.",n26:"Name a manager who has won the World Cup.",n27:"Name a manager who has won the Champions League since 2000.",n28:"Name a player with more than 100 Champions League goals.",n29:"Name a stadium in London.",n30:"Name a city that hosted matches at the 2006 World Cup in Germany.",n31:"Name a city that hosted matches at Euro 2024.",n32:"Name a country that played at the 2022 World Cup in Qatar.",n33:"Name a semi-finalist of the 2022 World Cup.",n34:"Name a Bundesliga top scorer since 2010.",n35:"Name a Premier League Golden Boot winner since 2010.",n36:"Name a player who scored in a World Cup final (1990–2022).",n37:"Name a player who has played for Juventus AND Inter.",n38:"Name a player who has played for Liverpool AND Real Madrid.",n39:"Name a country that has won the Women's World Cup.",n40:"Name a country that has won the Women's Euro.",n41:"Name a player who has won the women's Ballon d'Or.",n42:"Name a country that has produced a (men's) Ballon d'Or winner.",n43:"Name a piece of a footballer's equipment.",n44:"Name a way to restart play in football.",n45:"Name a club that Cristiano Ronaldo, Messi OR Neymar has played for.",n46:"Name a professional club from Madrid or its surroundings.",n47:"Name a club from Istanbul.",n48:"Name a club from Lisbon or Porto.",n49:"Name a club from Milan, Rome or Turin.",n50:"Name a club from the Ruhr area that has played in the Bundesliga.",n51:"Name the record champion of a major league (England, Spain, Italy, Germany, France, Netherlands, Portugal, Scotland).",n53:"Name a player who has won the Champions League at least three times."};
+const NAME_EN={"Algerien":"Algeria","Argentinien":"Argentina","Australien":"Australia","Belgien":"Belgium","Bolivien":"Bolivia","Brasilien":"Brazil","Bulgarien":"Bulgaria","DR Kongo":"DR Congo","Dänemark":"Denmark","Deutschland":"Germany","Elfenbeinküste":"Ivory Coast","Frankreich":"France","Griechenland":"Greece","Italien":"Italy","Kamerun":"Cameroon","Kanada":"Canada","Katar":"Qatar","Kolumbien":"Colombia","Kroatien":"Croatia","Marokko":"Morocco","Mexiko":"Mexico","Niederlande":"Netherlands","Nordirland":"Northern Ireland","Norwegen":"Norway","Polen":"Poland","Republik Kongo":"Republic of the Congo","Russland":"Russia","Sambia":"Zambia","Saudi-Arabien":"Saudi Arabia","Schottland":"Scotland","Schweden":"Sweden","Schweiz":"Switzerland","Serbien":"Serbia","Sowjetunion":"Soviet Union","Spanien":"Spain","Südafrika":"South Africa","Südkorea":"South Korea","Tschechien":"Czech Republic","Tschechoslowakei":"Czechoslovakia","Tunesien":"Tunisia","Ungarn":"Hungary","Ägypten":"Egypt","Äthiopien":"Ethiopia",
+"FC Bayern":"Bayern Munich","1. FC Köln":"FC Cologne","1. FC Nürnberg":"FC Nuremberg","TSV 1860 München":"1860 Munich","Mönchengladbach":"Borussia Mönchengladbach","Sporting Lissabon":"Sporting CP","Roter Stern Belgrad":"Red Star Belgrade","Steaua Bukarest":"Steaua Bucharest","ZSKA Moskau":"CSKA Moscow","Schachtar Donezk":"Shakhtar Donetsk","IFK Göteborg":"IFK Gothenburg","Lech Posen":"Lech Poznań","Zenit St. Petersburg":"Zenit Saint Petersburg",
+"München":"Munich","Köln":"Cologne","Nürnberg":"Nuremberg","Olympiastadion Berlin":"Olympic Stadium Berlin","Olympiastadion München":"Olympic Stadium Munich","Aztekenstadion":"Estadio Azteca","Lusail-Stadion":"Lusail Stadium","Luschniki":"Luzhniki",
+"Rote Teufel":"Red Devils","Atlaslöwen":"Atlas Lions","Unbezähmbare Löwen":"Indomitable Lions","Pharaonen":"Pharaohs","Nati":"Nati (Switzerland)",
+"Stürmer":"Striker","Torwart":"Goalkeeper","Verteidiger":"Defender","Mittelfeld":"Midfielder","Innenverteidiger":"Centre-back","Aussenverteidiger":"Full-back","Sechser":"Defensive midfielder","Zehner":"Attacking midfielder","Flügelspieler":"Winger","Linksverteidiger":"Left-back","Rechtsverteidiger":"Right-back","Mittelstürmer":"Centre-forward","Spielmacher":"Playmaker","Achter":"Box-to-box midfielder","Falsche Neun":"False nine","Ausputzer":"Sweeper (Ausputzer)","Schienenspieler":"Wing-back",
+"Fussballschuhe":"Football boots","Trikot":"Jersey","Schienbeinschoner":"Shin guards","Stutzen":"Socks","Hose":"Shorts","Torwarthandschuhe":"Goalkeeper gloves","Kapitänsbinde":"Captain's armband","Stollen":"Studs","Unterziehhose":"Base-layer shorts","Trainingsjacke":"Training jacket",
+"Freistoss":"Free kick","Elfmeter":"Penalty","Eckball":"Corner kick","Einwurf":"Throw-in","Anstoss":"Kick-off","Abstoss":"Goal kick","Schiedsrichterball":"Dropped ball","Indirekter Freistoss":"Indirect free kick",
+"Andrij Schewtschenko":"Andriy Shevchenko","Christo Stoitschkow":"Hristo Stoichkov","Dimitar Berbatow":"Dimitar Berbatov","Österreich":"Austria","Jugoslawien":"Yugoslavia","Mailand":"Milan","Lissabon":"Lisbon","Rom":"Rome","Moskau":"Moscow","Kiew":"Kyiv","Athen":"Athens","Nordkorea":"North Korea","Irak":"Iraq","Vereinigte Arabische Emirate":"United Arab Emirates","Indonesien":"Indonesia","Fallrückzieher":"Bicycle kick","Kopfball":"Header","Lupfer":"Chip","Eigentor":"Own goal","Distanzschuss":"Long-range shot","Hackentor":"Backheel","Seitfallzieher":"Scissor kick","Abstauber":"Tap-in","Olympisches Tor":"Olimpico (direct corner)"};
+let LANG=(()=>{try{const s=localStorage.getItem('seltentor-lang');if(s==='de'||s==='en')return s}catch(e){}return /^de/i.test(navigator.language||'')?'de':'en'})();
+const nm=a=>LANG==='en'&&NAME_EN[a[0]]||a[0];
+const qt=q=>LANG==='en'&&(q.qe||QE[q.id])||q.q;
+const TX={de:{st0:'BOLZPLATZ',st1:'DORFPLATZ',st2:'REGIONALLIGA',st3:'SUPER LEAGUE',st4:'LÄNDERSPIEL',st5:'CHAMPIONS LEAGUE',
+ promo:'AUFSTIEG!',home:'⌂ HOME',homeAria:'Zum Homescreen',day:'TAG',training:'TRAINING',q:'FRAGE',ph:'Deine Antwort…',aria:'Deine Antwort',skip:'WEISS NICHT',hintAsk:'Je seltener deine richtige Antwort, desto weiter fliegt der Ball.',
+ mean:'MEINTEST DU …?',enter:'ENTER = ÜBERNEHMEN',nope:"GIBT ES NICHT – VERSUCH'S NOCHMAL",checking:'Antwort wird geprüft',ultra:'ULTRA SELTEN!',rare:'SELTEN!',ft:'ABPFIFF!',skipped:'AUSGELASSEN',miss:'DANEBEN!',
+ aborted:'Abgebrochen',timeup:'Zeit abgelaufen',skippedL:'Ausgelassen',notlist:'nicht in der Liste',yours:'DEINE ANTWORT',allEnd:'Alle Antworten siehst du am Schluss.',next:'NÄCHSTE FRAGE ▶',final:'SCHLUSSSCHUSS ▶',finalT:'SCHLUSSSCHUSS',last:'LETZTER SCHUSS',onGoal:'…aufs Tor!',
+ goal:'TOOOR!',wide:'VORBEI…',stage:'Stufe',ftT:'SCHLUSSPFIFF',reached:'ERREICHT:',copy:'ERGEBNIS KOPIEREN',copied:'KOPIERT!',nocopy:'Kopieren nicht möglich',yourAns:'DEINE ANTWORTEN',allA:'ALLE ANTWORTEN ▾',toHome:'ZUM HOMESCREEN',
+ seeRes:'ERGEBNIS ANSEHEN',cont:'WEITERSPIELEN',startDay:'TAGESRUNDE STARTEN ▶',homeT:'HOMESCREEN',tag:'Das tägliche Fussball-Quiz, bei dem die naheliegende Antwort verliert.',played:'GESPIELT',streak:'SERIE',best:'BESTWERT',trainBtn:'TRAINING (ZUFÄLLIG)',rules:'SPIELREGELN ▾',
+ r1:'7 Fragen, je 20 Sekunden',r2:'Jede richtige Antwort zählt – je seltener, desto mehr Punkte:',r3:'Seltene Antworten schiessen den Ball weiter: Bolzplatz → Dorfplatz → Regionalliga → Super League → Länderspiel → Champions League',r4:'Zum Schluss ein Schuss aufs Tor',r5:'Tippfehler und fehlende Umlaute sind okay',
+ nextDay:'Nächste Tagesrunde in',pwT:'ALLE TRAININGS FREISCHALTEN',pwTxt:'Du hast deine 4 Gratis-Trainings gespielt. Für einmalig 5 € spielst du unbegrenzt viele Trainings. Die Tagesrunde bleibt immer gratis.',pwBuy:'FÜR 5 € FREISCHALTEN',pwSoon:'Bezahlen ist bald möglich.',pwAfter:'Nach der Zahlung über PayPal bekommst du deinen Freischaltcode per Nachricht. Das kann etwas dauern.',pwCode:'Schon bezahlt? Gib deinen Freischaltcode ein:',pwPh:'Freischaltcode',pwBad:'CODE FALSCH – VERSUCH ES NOCHMAL',pwOk:'FREIGESCHALTET! VIEL SPASS',left:'GRATIS ÜBRIG',unl:'UNBEGRENZT',locked:'5 €',note:'Neue Tagesrunde jeden Tag um Mitternacht.',lang:'SPRACHE'},
+en:{st0:'STREET PITCH',st1:'VILLAGE PITCH',st2:'REGIONAL LEAGUE',st3:'TOP DIVISION',st4:'INTERNATIONAL',st5:'CHAMPIONS LEAGUE',
+ promo:'PROMOTED!',home:'⌂ HOME',homeAria:'Back to home screen',day:'DAY',training:'PRACTICE',q:'QUESTION',ph:'Your answer…',aria:'Your answer',skip:"DON'T KNOW",hintAsk:'The rarer your correct answer, the further the ball flies.',
+ mean:'DID YOU MEAN …?',enter:'ENTER = ACCEPT',nope:'NOT ON THE LIST – TRY AGAIN',checking:'Checking your answer',ultra:'ULTRA RARE!',rare:'RARE!',ft:'FULL TIME!',skipped:'SKIPPED',miss:'MISS!',
+ aborted:'Abandoned',timeup:'Time up',skippedL:'Skipped',notlist:'not on the list',yours:'YOUR ANSWER',allEnd:'You will see all answers at the end.',next:'NEXT QUESTION ▶',final:'FINAL SHOT ▶',finalT:'FINAL SHOT',last:'LAST SHOT',onGoal:'…on goal!',
+ goal:'GOAAAL!',wide:'WIDE…',stage:'Level',ftT:'FULL TIME',reached:'REACHED:',copy:'COPY RESULT',copied:'COPIED!',nocopy:'Copy not possible',yourAns:'YOUR ANSWERS',allA:'ALL ANSWERS ▾',toHome:'BACK TO HOME',
+ seeRes:'VIEW RESULT',cont:'CONTINUE',startDay:'START DAILY ROUND ▶',homeT:'HOME',tag:'The daily football quiz where the obvious answer loses.',played:'PLAYED',streak:'STREAK',best:'BEST',trainBtn:'PRACTICE (RANDOM)',rules:'HOW TO PLAY ▾',
+ r1:'7 questions, 20 seconds each',r2:'Every correct answer counts – the rarer, the more points:',r3:'Rare answers kick the ball further: Street pitch → Village pitch → Regional league → Top division → International → Champions League',r4:'A final shot on goal at the end',r5:'Typos and missing accents are fine',
+ nextDay:'Next daily round in',pwT:'UNLOCK ALL PRACTICE ROUNDS',pwTxt:'You have played your 4 free practice rounds. Unlock unlimited practice for a one-time €5. The daily round is always free.',pwBuy:'UNLOCK FOR €5',pwSoon:'Payment coming soon.',pwAfter:'After paying via PayPal, you will receive your unlock code by message. This may take a little while.',pwCode:'Already paid? Enter your unlock code:',pwPh:'Unlock code',pwBad:'WRONG CODE – TRY AGAIN',pwOk:'UNLOCKED! HAVE FUN',left:'FREE LEFT',unl:'UNLIMITED',locked:'€5',note:'New daily round every day at midnight.',lang:'LANGUAGE'}};
+const L=k=>(TX[LANG]&&TX[LANG][k]!=null)?TX[LANG][k]:TX.de[k];
+const SN=i=>L('st'+i);
+
+
+// ---------- Grundlagen ----------
+const $=s=>document.querySelector(s);
+const app=$('#app');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SPD=RM?0.3:1;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clean=s=>(' '+String(s).toLowerCase()+' ').replace(/1\./g,' ').replace(/\b(fc|sc|ac|afc|cf|ssc|sv|vfl|vfb|bv|club|the|der|die|das)\b/g,' ')
+  .normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ß/g,'ss').replace(/ae/g,'a').replace(/oe/g,'o').replace(/ue/g,'u').replace(/[^a-z0-9]/g,'');
+const lev=(a,b)=>{const m=a.length,n=b.length;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]};
+const keysOf=a=>[a[0],NAME_EN[a[0]]||'',...a[2].split('|')].filter(Boolean).map(clean).filter(Boolean);
+function match(qq,input){
+  const x=clean(input);if(!x)return -1;
+  for(let i=0;i<qq.a.length;i++)if(keysOf(qq.a[i]).includes(x))return i;
+  let best=-1,bd=99;
+  qq.a.forEach((a,i)=>keysOf(a).forEach(k=>{const tol=k.length>=9?2:k.length>=5?1:0;const d=lev(x,k);if(d<=tol&&d<bd){bd=d;best=i}}));
+  return best;
+}
+const exactIdx=(qq,txt)=>{const x=clean(txt);if(!x)return -1;for(let i=0;i<qq.a.length;i++)if(keysOf(qq.a[i]).includes(x))return i;return -1};
+const tokensOf=a=>{const s=new Set(keysOf(a));[a[0],NAME_EN[a[0]]||'',...a[2].split('|')].forEach(n=>n.split(/[\s\-'’.\/]+/).forEach(w=>{const c=clean(w);if(c.length>=3)s.add(c)}));return [...s]};
+const phon=s=>s.replace(/tsch/g,'c').replace(/sch/g,'s').replace(/ck/g,'c').replace(/ch/g,'c').replace(/ph/g,'f').replace(/th/g,'t').replace(/[yj]/g,'i').replace(/z/g,'s').replace(/k/g,'c').replace(/w/g,'v').replace(/(.)\1/g,'$1');
+function suggest(qq,txt){const x=phon(clean(txt));if(x.length<3)return[];const sc=[];
+  qq.a.forEach((a,i)=>{let best=99;tokensOf(a).map(phon).forEach(k=>{const tol=k.length>=11?3:k.length>=7?2:k.length>=4?1:0;const d=lev(x,k);if(d<=tol)best=Math.min(best,d+.1);
+    if(k.startsWith(x))best=Math.min(best,(k.length-x.length)*.01);else if(x.length>=4&&k.includes(x))best=Math.min(best,1.5)});if(best<99)sc.push([best,i])});
+  return sc.sort((a,b)=>a[0]-b[0]).slice(0,3).map(s=>s[1])}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms*SPD));
+const tween=(ms,fn)=>new Promise(r=>{const t0=performance.now(),d=Math.max(1,ms*SPD);const st=now=>{const t=Math.min(1,(now-t0)/d);fn(t);if(t<1)requestAnimationFrame(st);else r()};requestAnimationFrame(st)});
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+// ---------- Echte Antworten (geteilte Datenbank) ----------
+const live={counts:{},totals:{},players:0,on:false};
+let myRef=null,myDoc=null,canWrite=true,writeChain=Promise.resolve();
+const qid=qi=>QS[qi].id;
+function recount(docs){
+  const c={},t={};
+  docs.forEach(d=>{const b=d.data&&d.data();if(!b||typeof b.a!=='object'||!b.a)return;
+    Object.keys(b.a).forEach(q=>{const k=b.a[q];if(typeof k!=='string'||k.length>48||!/^[a-z0-9]{1,12}$/.test(q))return;(c[q]=c[q]||{})[k]=(c[q][k]||0)+1;t[q]=(t[q]||0)+1})});
+  live.counts=c;live.totals=t;live.players=docs.length;live.on=true;
+}
+function saveAnswer(qi,key){
+  if(!myRef||!canWrite||!myDoc)return;
+  myDoc={a:{...myDoc.a,[qid(qi)]:key},t:Date.now()};
+  const body=JSON.parse(JSON.stringify(myDoc));
+  writeChain=writeChain.then(()=>myRef.set(body)).catch(e=>{if(e&&e.code==='invalid_argument')canWrite=false});
+}
+(async()=>{try{
+  if(!window.claude||!claude.use)return;
+  const db=await claude.use('db');const user=await claude.use('user');if(!db)return;
+  db.collection('plays').limit(1000).onSnapshot(s=>recount(s.docs),()=>{});
+  const uid=user?await user.id():null;
+  if(uid){myRef=db.collection('plays').doc(uid);const s=await myRef.get();const b=s.exists?s.data():null;myDoc={a:(b&&typeof b.a==='object'&&b.a)?{...b.a}:{}}}
+}catch(e){}})();
+
+const W_PRIOR=80;
+function shares(qi){
+  const qq=QS[qi],s=qq.a.reduce((t,a)=>t+a[1],0),f=s>100?1/s:1/100;
+  const cnt=live.counts[qid(qi)]||{},N=live.totals[qid(qi)]||0;
+  return qq.a.map(a=>100*((cnt[a[0]]||0)+W_PRIOR*a[1]*f)/(N+W_PRIOR));
+}
+const tierOf=r=>r>=.5?10:r>=.22?30:r>=.09?60:r>=.03?85:100;
+const points=(qi,i)=>{const sh=shares(qi);return tierOf(sh[i]/Math.max(...sh))};
+
+// ---------- Tag & Zufall ----------
+const rng=seed=>()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const pick7old=seed=>{const r=rng(seed),idx=QS.map((_,i)=>i);for(let i=idx.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]]}return idx.slice(0,7)};
+const now=new Date();
+const dayNo=Math.floor((Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())-Date.UTC(2026,10,30))/864e5)+1;
+const KEY='seltentor2-day-'+dayNo;
+const PERM=(()=>{const r=rng(424242),idx=QS.map((_,i)=>i);for(let i=idx.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]]}return idx})();
+const dailyPick=()=>{const n=PERM.length,s=((dayNo-1)*7)%n;return Array.from({length:7},(_,k)=>PERM[(s+k)%n])};
+const SKEY='seltentor-seen';
+const trainPick=()=>{let seen={};try{seen=JSON.parse(localStorage.getItem(SKEY))||{}}catch(e){}
+  const daily=new Set(dailyPick().map(i=>QS[i].id));
+  const list=QS.map((q,i)=>({i,c:(seen[q.id]||0)+(daily.has(q.id)?.5:0),r:Math.random()})).sort((a,b)=>a.c-b.c||a.r-b.r);
+  return list.slice(0,7).map(x=>x.i)};
+const markSeen=qi=>{try{const s=JSON.parse(localStorage.getItem(SKEY))||{};s[QS[qi].id]=(s[QS[qi].id]||0)+1;localStorage.setItem(SKEY,JSON.stringify(s))}catch(e){}};
+
+// ---------- Stufen & Welt ----------
+const STAGES=[{n:'BOLZPLATZ',at:0},{n:'DORFPLATZ',at:50},{n:'REGIONALLIGA',at:150},{n:'SUPER LEAGUE',at:270},{n:'LÄNDERSPIEL',at:400},{n:'CHAMPIONS LEAGUE',at:530}];
+const W=192,H=108,PT=66,BY=90,START=60,PXP=3,WW=START+760*PXP+260;
+const worldX=p=>START+p*PXP;
+const stageOfPts=p=>{let s=0;STAGES.forEach((st,i)=>{if(p>=st.at)s=i});return s};
+const stageAtX=x=>stageOfPts((x-START)/PXP);
+const hs=(x,y)=>{let n=(Math.imul(x|0,374761393)+Math.imul(y|0,668265263))|0;n=Math.imul(n^(n>>>13),1274126177);return((n^(n>>>16))>>>0)/4294967296};
+const vn=(x,y,g)=>{const gx=Math.floor(x/g),gy=Math.floor(y/g),fx=x/g-gx,fy=y/g-gy;const a=hs(gx,gy),b=hs(gx+1,gy),c=hs(gx,gy+1),d=hs(gx+1,gy+1);return a+(b-a)*fx+(c-a)*fy+(a-b-c+d)*fx*fy};
+const C={};const col=h=>C[h]||(C[h]=[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]);
+const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t|0,a[1]+(b[1]-a[1])*t|0,a[2]+(b[2]-a[2])*t|0];
+const SKY=[['#8d99a3','#b9c2c7'],['#6fb5e8','#c4e6f8'],['#5aa0dc','#a9d6f2'],['#2a2f6b','#d9725a'],['#0e1435','#2b3570'],['#05061a','#221a5c']];
+const STAND_TOP=[99,99,40,30,22,16];
+const CROWD=[[],[],['#d64545','#3a6fd1','#e8d44d','#f2f2f2','#59a84b'],['#e8d44d','#1f4fbf','#f2f2f2','#d64545','#ff8c2b'],['#d7263d','#d7263d','#ffffff','#d7263d','#ffffff'],['#2b59c3','#ffffff','#7fb2ff','#ffffff','#1b2a6b']];
+const DENS=[0,0,.45,.75,.92,.96];
+const PITCH=[null,null,['#3f9b44','#358c3b'],['#47ad4e','#3c9a43'],['#42b24d','#37a042'],['#2fae4f','#25963f']];
+const BOARDS=[null,null,['#ffffff','#2d6cdf','#f2c230','#e24a3b'],['#1f1f1f','#f2c230','#ffffff','#2d6cdf'],['#d7263d','#ffffff'],['#0b1d5c','#1e3fa8','#ffffff']];
+const zoneStart=s=>worldX(STAGES[s].at);
+function pix(x,y){
+  const st=stageAtX(x),skyT=y/62;
+  if(y>=PT){ // Rasen
+    if(st===0){
+      const px=x%110;if(((px-50)/16)**2+((y-86)/4)**2<1)return col(y<85&&hs(x,y)>.6?'#8fa5ae':'#5d7480');
+      if(hs(x,y+500)>.985)return col('#9a9a9a');if(y<69&&hs(x,3)>.93)return col('#5e8a2f');
+      const n=hs(x,y);return col(n>.9?'#a3825a':n<.08?'#6f5434':'#8b6b45');
+    }
+    if(st===1){if(y===67&&x%6<4)return col('#e2e2cf');const v=vn(x,y*2,9);if(v>.64)return col(hs(x,y)>.5?'#8b7348':'#7d6740');return col(hs(x,y)>.93?'#6fae45':'#5f9a3a')}
+    const zs=zoneStart(st)+80;
+    if(y===67)return col('#f4f4f4');
+    if(x===zs)return col('#f4f4f4');
+    if(Math.abs(((x-zs)/16)**2+((y-86)/7)**2-1)<.13)return col('#f4f4f4');
+    if(st===5){for(let k=0;k<8;k++){const a=k/8*Math.PI*2,sx=Math.round(zs+Math.cos(a)*26),sy=Math.round(86+Math.sin(a)*12);if((x===sx&&Math.abs(y-sy)<=1)||(y===sy&&Math.abs(x-sx)<=1))return col('#ffffff')}}
+    let c=col(PITCH[st][(x>>4)&1]);c=mix(c,[10,30,12],(1-(y-PT)/42)*.18);
+    if(st===5&&hs(x>>3,y>>2)>.92)c=mix(c,[255,255,255],.12);
+    return c;
+  }
+  if(st>=2&&y>=62){ // Werbebanden
+    if(y===62||y===65)return col('#111111');const seg=Math.floor(x/26),pal=BOARDS[st],base=col(pal[seg%pal.length]);
+    if(x%26>5&&x%26<20&&x%3&&hs(seg,y)>.35)return mix(base,base[0]+base[1]+base[2]>380?[20,20,20]:[255,255,255],.85);
+    return base;
+  }
+  const top=STAND_TOP[st];
+  if(st>=3&&x%150>=66&&x%150<=75&&y>=3&&y<=8)return col(y===3||y===8||x%150===66||x%150===75?'#2a2a30':'#fff6c8');
+  if(st>=3&&(x%150===70||x%150===71)&&y>8&&y<top)return col('#2a2a30');
+  if(y>=top){ // Tribüne
+    const rel=y-top,row=Math.floor(rel/3);
+    if(st===4&&(y===42||y===43))return col('#c8102e');
+    if(st===5&&(y===36||y===37||y===50))return col(x%6===0&&y!==37?'#ffffff':'#0b1d5c');
+    const base=col(['','','#7d8288','#3d4450','#2c2f3a','#1a1b33'][st]);
+    if(rel%3===0)return mix(base,[0,0,0],.35);
+    const k=x>>1;if(hs(k,row)<DENS[st]){const pal=CROWD[st];return rel%3===1?col(hs(k,row+3)>.5?'#f1c08d':'#c98e5c'):col(pal[Math.floor(hs(k,row+77)*pal.length)])}
+    return base;
+  }
+  if(st>=2&&y>=top-3)return col(x%30<2?'#2a2d33':'#3b3f45');
+  let c=mix(col(SKY[st][0]),col(SKY[st][1]),skyT);
+  if(st>=3&&y<34&&hs(x,y)>(st===3?.997:.993))return col('#ffffff');
+  if(st===0){
+    if(y>=50&&y<PT){if(x%12===0)return col('#4a4f54');if((x+y)%4===0||(x-y+400)%4===0)return col('#9aa1a6')}
+    const b=x>>4,bh=36+Math.floor(hs(b,1)*16);if(y>=bh){if(x%4===1&&y%5===2&&hs(b,y)>.5)return col('#c9cfa0');return col(b%2?'#6b7279':'#5d646b')}
+  }
+  if(st===1){
+    const ht=50+Math.round(4*Math.sin(x/23)+2*Math.sin(x/7));
+    if(y===59||y===62)return col('#7a5230');if(y>=57&&x%8===0)return col('#5e3d22');
+    const kk=x>>2,xi=x%4;if(hs(kk,9)>.8&&(xi===1||xi===2)){if(y===53||y===54)return col('#f1c08d');if(y>=55&&y<=58)return col(['#d64545','#3a6fd1','#e8d44d','#ffffff'][Math.floor(hs(kk,5)*4)])}
+    const tx=x%40;if(tx>=1&&tx<=7&&Math.abs(tx-4)+Math.abs(y-(ht-6))*.8<4)return col('#2f6b2e');if((tx===4)&&y>=ht-3&&y<ht+1)return col('#5e3d22');
+    if(y>=ht)return col(hs(x,y)>.9?'#5a9645':'#4f8a3c');
+  }
+  return c;
+}
+const wc=document.createElement('canvas');wc.width=WW;wc.height=H;
+{const wx=wc.getContext('2d'),img=wx.createImageData(WW,H),D=img.data;
+ for(let x=0;x<WW;x++)for(let y=0;y<H;y++){const c=pix(x,y),i=(y*WW+x)*4;D[i]=c[0];D[i+1]=c[1];D[i+2]=c[2];D[i+3]=255}
+ wx.putImageData(img,0,0)}
+
+// ---------- Sprites ----------
+const PAL={X:'#111111',W:'#ffffff',B:'#1b1b1b',H:'#5a3215',S:'#f1c08d',E:'#111111',R:'#d7263d',K:'#111111'};
+const BODY=["....HHHH....","...HHHHHH...","...SSSSSS...","...SESSES...","...SSSSSS...","....SSSS....","..RRRRRRRR..",".RRRRWWRRRR.",".SRRRRRRRRS.",".S.RRRRRR.S."];
+const LEGS={idle:["...WWWWWW...","...WW..WW...","...RR..RR...","...RR..RR...","..KKK..KKK.."],
+ run1:["...WWWWWW...","..WW....WW..","..RR....RR..",".RR......RR.","KKK......KKK"],
+ run2:["...WWWWWW...","....WWWW....","....RRRR....","....RR.RR...","...KKK.KKK.."],
+ kick:["...WWWWWW...","...WW..WWWW.","...RR....RRR","...RR.....KK","..KKK......."],
+ jump:["...WWWWWW...","..WW....WW..",".RR......RR.","KK........KK","............"]};
+const BALL=[".XXXX.","XWBWWX","XBBBWX","XWBWBX","XWWBBX",".XXXX."];
+const cv=$('#cv'),g=cv.getContext('2d');g.imageSmoothingEnabled=false;
+function spr(rows,x,y,s,flip){rows.forEach((r,j)=>{for(let i=0;i<r.length;i++){const c=r[flip?r.length-1-i:i];if(c!=='.'){g.fillStyle=PAL[c];g.fillRect(Math.round(x+i*s),Math.round(y+j*s),s,s)}}})}
+
+// ---------- Szene ----------
+const S2={cam:0,camT:null,ball:{x:START,y:BY,spin:0},player:{x:START-24,f:'idle',jump:0,show:true},goal:null,parts:[],party:0,lastStage:0,t:0};
+const pips=$('#pips');pips.innerHTML=STAGES.map(()=>'<i></i>').join('');
+let hudCache='';
+function hud(total){
+  const st=stageAtX(S2.ball.x),key=st+'|'+total;if(key===hudCache)return;hudCache=key;
+  $('#hudStage').textContent=SN(st);$('#hudPts').textContent=total+' P';
+  [...pips.children].forEach((p,i)=>p.classList.toggle('on',i<=st));
+}
+function burst(x,y,n,colors,spd,grav,life){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=(.3+Math.random())*spd;S2.parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-spd*.4,g:grav,l:life*(.6+Math.random()*.6),c:colors[Math.floor(Math.random()*colors.length)]})}}
+function drawGoal(){
+  const G=S2.goal;if(!G)return;const x=Math.round(G.x-S2.cam),st=G.st,wob=G.wob>0?Math.round(Math.sin(S2.t/40)*G.wob):0;
+  if(st===0){g.fillStyle='#3a5a8a';g.fillRect(x,88,5,6);g.fillRect(x+30,88,5,6);g.fillStyle='#2a3f63';g.fillRect(x,87,5,2);g.fillRect(x+30,87,5,2);return}
+  const post=st===1?'#c9a06a':'#ffffff',top=st>=4?66:70;
+  g.fillStyle=st>=2?'rgba(255,255,255,.35)':'rgba(0,0,0,0)';
+  if(st>=2)for(let yy=top+2;yy<96;yy+=3)for(let xx=x+4;xx<x+34;xx+=3)g.fillRect(xx+wob*(yy-top)/30+(yy%2),yy,1,1);
+  g.fillStyle=post;g.fillRect(x,top,2,96-top);g.fillRect(x+34,top,2,96-top);g.fillRect(x,top,36,2);
+  if(st===5){g.fillStyle='rgba(255,246,200,.25)';g.fillRect(x-2,top-2,40,98-top)}
+}
+function frame(ts){
+  S2.t=ts;const B=S2.ball;
+  const target=S2.camT!=null?S2.camT:B.x-78;
+  S2.cam+=(Math.max(0,Math.min(WW-W,target))-S2.cam)*.12;
+  const cam=Math.round(S2.cam);
+  g.drawImage(wc,cam,0,W,H,0,0,W,H);
+  // Flutlicht & Lichtshow
+  for(let tx=Math.floor(cam/150)*150;tx<cam+W+150;tx+=150){const st=stageAtX(tx+70);if(st<3)continue;const sx=tx+70.5-cam,fl=.28+Math.sin(ts/300+tx)*.04;
+    const gr=g.createRadialGradient(sx,6,1,sx,6,22);gr.addColorStop(0,`rgba(255,246,200,${fl})`);gr.addColorStop(1,'rgba(255,246,200,0)');g.fillStyle=gr;g.fillRect(sx-22,0,44,30);
+    if(st===5){g.fillStyle='rgba(160,190,255,.08)';const sw=Math.sin(ts/900+tx)*60;g.beginPath();g.moveTo(sx,6);g.lineTo(sx+sw-18,PT);g.lineTo(sx+sw+18,PT);g.fill()}}
+  // Publikum lebt
+  const n=S2.party>0?90:18;
+  for(let i=0;i<n;i++){const x=Math.floor(Math.random()*W),st=stageAtX(cam+x);if(st<2)continue;const top=STAND_TOP[st],y=top+1+Math.floor(Math.random()*(61-top));const pal=CROWD[st];g.fillStyle=pal[Math.floor(Math.random()*pal.length)];g.fillRect(x,y-(S2.party>0?1:0),1,1)}
+  if(S2.party>0)S2.party-=16;
+  drawGoal();if(S2.goal&&S2.goal.wob>0)S2.goal.wob-=.05;
+  // Spieler
+  const P=S2.player;if(P.show){const px=P.x-cam,py=BY+6-30-P.jump;spr(BODY,px,py,2);spr(LEGS[P.f],px,py+20,2)}
+  // Ball
+  const bx=B.x-cam,h=BY-B.y;g.fillStyle='rgba(0,0,0,.35)';g.fillRect(Math.round(bx+1+h*.05),BY+5,Math.max(2,6-h*.06|0),1);
+  spr(BALL,bx,B.y,1,(Math.floor(B.spin)%2)===1);
+  // Partikel
+  S2.parts=S2.parts.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;p.l--;if(p.l<=0)return false;g.fillStyle=p.c;g.fillRect(Math.round(p.x-cam),Math.round(p.y),1,1);return true});
+  // Stufenwechsel
+  const st=stageAtX(B.x);if(st>S2.lastStage){S2.lastStage=st;banner(L('promo')+'<br>'+SN(st),st===5?'rare':'gold');flash();S2.party=1200}
+  hud(G.total);
+  requestAnimationFrame(frame);
+}
+function banner(html,cls){const b=$('#banner');b.className='banner px';void b.offsetWidth;b.innerHTML=html;b.className='banner px show '+(cls||'')}
+function flash(){const f=$('#flash');f.className='flash';void f.offsetWidth;f.className='flash go'}
+function shake(){const s=$('#scene');s.classList.remove('shake');void s.offsetWidth;s.classList.add('shake')}
+function ppop(t){const p=$('#ppop');p.className='ppop px';void p.offsetWidth;p.textContent=t;p.className='ppop px show'}
+
+async function runUp(fromX){
+  const P=S2.player;P.show=true;P.jump=0;
+  await tween(560,t=>{P.x=fromX-40+t*28;P.f=Math.floor(t*9)%2?'run1':'run2'});
+  P.f='kick';burst(fromX+2,BY+5,6,['#d8c9a0','#ffffff'],.6,.05,14);
+}
+async function shoot(toX,p){
+  const B=S2.ball,fromX=B.x;await runUp(fromX);await sleep(80);
+  const dist=toX-fromX,ok=p>0;
+  const dur=ok?Math.min(2800,700+dist*1.5):650,h=ok?Math.min(64,10+dist*.2):2;
+  const trail=p>=100?['#ffd23f','#fff3a0','#ffffff']:p>=85?['#c77dff','#e3b8ff','#ffffff']:p>=60?['#ff7a6e','#ffffff']:null;
+  await tween(dur,t=>{const e=1-(1-t)**2;B.x=fromX+dist*e;B.y=BY-Math.sin(Math.PI*t)*h;B.spin+=ok?.5:.15;
+    if(trail&&Math.random()<.9)S2.parts.push({x:B.x+2,y:B.y+3,vx:-.2,vy:(Math.random()-.5)*.4,g:0,l:18,c:trail[Math.floor(Math.random()*trail.length)]})});
+  S2.player.f='idle';
+  if(ok){const st=stageAtX(B.x);await tween(280,t=>B.y=BY-Math.sin(Math.PI*t)*Math.min(9,h*.2));if(st<=1)burst(B.x+3,BY+5,10,['#a3825a','#d8c9a0'],.7,.06,18);await tween(160,t=>B.y=BY-Math.sin(Math.PI*t)*2)}
+  B.y=BY;
+}
+
+// ---------- Spiel ----------
+const G={total:0,extra:0};
+let R=null,tick=null,busy=false;const TIME=20;
+const TIERS=[100,85,60,30,10];
+const TNAME={100:'Gelb',85:'Violett',60:'Rot',30:'Blau',10:'Grau'};
+const EMO={100:'🟨',85:'🟪',60:'🟥',30:'🟦',10:'⬜',0:'⬛'};
+const tile=p=>EMO[p]||'⬛';
+const PKEY='seltentor5-prog-'+dayNo,DKEY='seltentor5-day-'+dayNo,HKEY='seltentor3-hist';
+const legend=()=>`<div class="legend">${TIERS.map(t=>`<span class="chip t${t}">${t}</span>`).join('')}</div>`;
+const chips=(qi,hl,pts)=>{const qq=QS[qi];const list=qq.a.map((a,k)=>({k,n:nm(a),p:pts&&pts.length===qq.a.length?pts[k]:points(qi,k)})).sort((x,y)=>y.p-x.p||x.n.localeCompare(y.n,LANG));
+  return `<div class="chips">${list.map(c=>`<span class="chip t${c.p}${c.k===hl?' me':''}">${esc(c.n)} <b>${c.p}</b></span>`).join('')}</div>`};
+function placeAt(total,extra){G.total=total;G.extra=extra;const x=worldX(total)+extra;S2.ball.x=x;S2.ball.y=BY;S2.player.x=x-14;S2.player.f='idle';S2.player.jump=0;S2.lastStage=stageAtX(x);S2.cam=Math.max(0,x-78);S2.camT=null;S2.goal=null}
+function saveProg(open){if(!R||!R.daily)return;store.set(PKEY,{qs:R.qs,res:R.res,total:G.total,extra:G.extra,open})}
+function start(daily){
+  clearInterval(tick);
+  const prog=daily?store.get(PKEY):null;
+  if(prog&&Array.isArray(prog.qs)&&Array.isArray(prog.res)){
+    R={daily:true,qs:prog.qs,res:prog.res,i:prog.res.length};placeAt(prog.total||0,prog.extra||0);
+    if(prog.open===R.i&&R.i<7){R.res.push({txt:'',i:-1,p:0,left:true});G.extra+=4;R.i++;placeAt(G.total,G.extra);saveProg(null)}
+    if(R.i>=7)return finale();
+  }else{
+    R={daily,qs:daily?dailyPick():trainPick(),i:0,res:[]};placeAt(0,0);
+  }
+  ask();
+}
+const homeBtn=()=>`<button type="button" class="mini" id="hb" aria-label="${L('homeAria')}">${L('home')}</button>`;
+function topbar(withHome){return `<div class="top px">${withHome?homeBtn():`<span class="led">${R.daily?L('day')+' #'+dayNo:L('training')}</span>`}<span>${L('q')} ${Math.min(R.i+1,7)}/7</span><span class="led">${G.total} P</span></div>`}
+function bindHome(){const b=$('#hb');if(b)b.onclick=()=>home()}
+function ask(){
+  const qq=QS[R.qs[R.i]];let left=TIME;
+  saveProg(R.i);markSeen(R.qs[R.i]);
+  app.innerHTML=`${topbar(false)}<p class="q px">${esc(qt(qq))}</p>
+  <div class="timer" id="tm">${'<i></i>'.repeat(TIME)}</div><div class="px led" style="font-size:10px" id="sec">0:${TIME}</div>
+  <form id="f" autocomplete="off"><input id="in" aria-label="${L('aria')}" placeholder="${L('ph')}" maxlength="40" enterkeyhint="send" autocapitalize="off" spellcheck="false"><button>OK</button></form>
+  <div id="fb" class="fb" aria-live="polite"></div>
+  <button type="button" class="ghost wide" id="skip">${L('skip')}</button>
+  <p class="hint">${L('hintAsk')}</p>`;
+  const inp=$('#in');setTimeout(()=>inp.focus(),30);
+  const fb=$('#fb');
+  let pend=null;
+  inp.oninput=()=>{fb.innerHTML='';inp.classList.remove('bad');pend=null};
+  $('#f').onsubmit=e=>{e.preventDefault();const v=inp.value.trim();if(!v||busy)return;
+    if(pend!==null)return answer(qq.a[pend][0],false);
+    if(exactIdx(qq,v)>=0)return answer(v,false);
+    const s=suggest(qq,v);
+    if(s.length){pend=s[0];fb.innerHTML=`<div class="px fbq">${L('mean')} <span class="enterhint">${L('enter')}</span></div><div class="sugg">${s.map(k=>`<button type="button" class="sg${k===s[0]?' first':''}" data-k="${k}">${esc(nm(qq.a[k]))}</button>`).join('')}</div>`;
+      fb.querySelectorAll('.sg').forEach(b=>b.onclick=()=>answer(qq.a[+b.dataset.k][0],false))}
+    else{fb.innerHTML=`<div class="px nope">${L('nope')}</div>`;inp.classList.remove('bad');void inp.offsetWidth;inp.classList.add('bad');inp.focus()}
+  };
+  $('#skip').onclick=()=>answer('',false);
+  tick=setInterval(()=>{left--;const t=$('#tm');if(t){[...t.children].forEach((c,k)=>c.classList.toggle('off',k>=left));t.classList.toggle('warn',left<=5);$('#sec').textContent='0:'+String(Math.max(0,left)).padStart(2,'0')}if(left<=0)answer(inp.value.trim(),true)},1000);
+}
+async function answer(txt,timeout){
+  if(busy)return;busy=true;clearInterval(tick);
+  const qi=R.qs[R.i],qq=QS[qi];
+  const pts=qq.a.map((_,k)=>points(qi,k));
+  const i=txt?exactIdx(qq,txt):-1,p=i>=0?pts[i]:0;
+  R.res.push({txt,i,p,timeout:!!timeout&&i<0,pts});
+  if(p>0)G.total+=p;else G.extra+=4;
+  saveProg(null);
+  if(i>=0)saveAnswer(qi,qq.a[i][0]);
+  app.innerHTML=`${topbar(false)}<div class="var px"><div class="led">VAR-CHECK</div><div>${L('checking')}</div><div class="dots"><i></i><i></i><i></i></div></div>`;
+  window.scrollTo({top:0,behavior:RM?'auto':'smooth'});
+  await sleep(1100);
+  await shoot(worldX(G.total)+G.extra,p);
+  if(p>=100){flash();banner(L('ultra')+'<br>+100','gold');S2.party=1400}
+  else if(p>=85){flash();banner(L('rare')+'<br>+85','rare');S2.party=900}
+  else if(p>0)ppop('+'+p);
+  else{shake();banner(timeout?L('ft'):!txt?L('skipped'):L('miss'),'red')}
+  await sleep(p>=85?700:450);
+  reveal();busy=false;
+}
+function countUp(el,to){if(el)tween(700,t=>el.textContent=Math.round(to*t))}
+function resultLine(r,qq){
+  if(r.i>=0)return `<span class="chip big t${r.p}">${esc(nm(qq.a[r.i]))} <b>+<span id="cu">${r.p}</span></b></span>`;
+  if(r.left)return `<span class="chip big t0">${L('aborted')} <b>0</b></span>`;
+  if(r.timeout)return `<span class="chip big t0">${L('timeup')} <b>0</b></span>`;
+  if(!r.txt)return `<span class="chip big t0">${L('skippedL')} <b>0</b></span>`;
+  return `<span class="chip big t0">„${esc(r.txt)}“ – ${L('notlist')} <b>0</b></span>`;
+}
+function reveal(){
+  const qi=R.qs[R.i],qq=QS[qi],r=R.res[R.i];
+  app.innerHTML=`${topbar(true)}<p class="q px" style="font-size:11px;color:var(--dim)">${esc(qt(qq))}</p>
+  <p class="sub px">${L('yours')}</p><div class="res">${resultLine(r,qq)}</div>
+  <p class="hint">${L('allEnd')}</p>
+  <button class="wide" id="nx">${R.i<6?L('next'):L('final')}</button>`;
+  const cu=$('#cu');if(cu)countUp(cu,r.p);
+  [...app.querySelectorAll('.chips .chip')].forEach((el,k)=>setTimeout(()=>el.classList.add('in'),RM?0:Math.min(k*45,1200)));
+  bindHome();
+  $('#nx').onclick=()=>{R.i++;if(R.i<7)ask();else finale()};
+}
+async function finale(){
+  app.innerHTML=`<div class="top px"><span class="led">${R.daily?L('day')+' #'+dayNo:L('training')}</span><span>${L('finalT')}</span><span class="led">${G.total} P</span></div><div class="var px"><div class="led">${L('last')}</div><div>${L('onGoal')}</div><div class="dots"><i></i><i></i><i></i></div></div>`;
+  const total=G.total;
+  if(R.daily){
+    store.set(DKEY,{qs:R.qs,res:R.res,total,extra:G.extra});
+    try{localStorage.removeItem(PKEY)}catch(e){}
+    const h=store.get(HKEY)||{};h[dayNo]=total;store.set(HKEY,h);
+  }
+  await finalShot(total);
+  end({qs:R.qs,res:R.res,total},R.daily);
+}
+function shotSpot(x){const st=stageAtX(x),nz=st<5?zoneStart(st+1):1e9;return Math.max(zoneStart(st)+20,Math.min(x,nz-150))}
+async function finalShot(total){
+  const B=S2.ball,st=stageAtX(B.x),sx=shotSpot(B.x);
+  if(sx!==B.x){S2.camT=sx-60;await tween(500,t=>{B.x=B.x+(sx-B.x)*t})}
+  const gx=B.x+92;
+  S2.goal={x:gx,st,wob:0};S2.camT=B.x-60;await sleep(700);
+  await runUp(B.x);await sleep(80);
+  const fromX=B.x,scored=total>0,tx=scored?gx+16:gx+50,ty=scored?84:30,top=BY;
+  await tween(scored?900:1100,t=>{B.x=fromX+(tx-fromX)*t;B.y=top+(ty-top)*t-Math.sin(Math.PI*t)*(scored?14:30);B.spin+=.5});
+  S2.player.f='idle';
+  if(scored){
+    S2.goal.wob=2.5;flash();banner(L('goal'),st>=5?'rare':'gold');S2.party=4000;
+    const n=20+st*45,cols=['#ffd23f','#ffffff','#d7263d','#c77dff','#5ee36a','#2b59c3'];
+    burst(gx+18,80,n,cols,1.4,.05,60);
+    if(st>=3)for(let k=0;k<st-1;k++)setTimeout(()=>burst(gx-60+Math.random()*160,10+Math.random()*20,40,cols,1.1,.02,50),k*350*SPD);
+    await tween(400,t=>B.y=84+Math.sin(Math.PI*t)*-3);
+    S2.player.x=fromX;await tween(900,t=>{S2.player.jump=Math.abs(Math.sin(t*Math.PI*3))*10;S2.player.f=S2.player.jump>3?'jump':'idle'});S2.player.jump=0;S2.player.f='idle';
+  }else{banner(L('wide'),'red');shake();await sleep(600);B.x=fromX+40;B.y=BY}
+  await sleep(500);
+}
+function end(data,daily){
+  clearInterval(tick);
+  const {qs,res,total}=data,st=stageOfPts(total),grid=res.map(r=>tile(r.p)).join('');
+  const share=`YOU KNOW BALL? ${daily?'#'+dayNo:L('training')} ⚽ ${total}/700\n${L('stage')}: ${SN(st)}\n${grid}`;
+  const rows=qs.map((qi,n)=>{const qq=QS[qi],r=res[n]||{p:0,i:-1,txt:''};
+    return `<li class="qa"><p class="qn px"><span class="led">${n+1}.</span> ${esc(qt(qq))}</p>${resultLine(r,qq).replace(' id="cu"','')}
+    <details><summary class="px">${L('allA')}</summary>${chips(qi,r.i,r.pts)}</details></li>`}).join('');
+  app.innerHTML=`<div class="top px">${homeBtn()}<span>${L('ftT')}</span><span class="led">${daily?'#'+dayNo:L('training')}</span></div>
+  <p class="big px led"><span id="tot">0</span><span style="font-size:.4em">/700</span></p>
+  <p class="px" style="text-align:center;font-size:11px;line-height:1.8">${L('reached')} <span class="led">${esc(SN(st))}</span> (${st+1}/6)</p>
+  <p class="grid" aria-label="Ergebnis pro Frage">${grid}</p>
+  <button class="wide" id="cp">${L('copy')}</button><div class="toast px" id="ts"></div>
+  <p class="sub px" style="margin-top:18px">${L('yourAns')}</p>
+  <ol class="qas">${rows}</ol>${legend()}
+  <button class="wide ghost" id="hm">${L('toHome')}</button>`;
+  countUp($('#tot'),total);
+  $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(share);$('#ts').textContent=L('copied')}catch(e){$('#ts').textContent=L('nocopy')}};
+  $('#hm').onclick=home;bindHome();
+}
+function stats(){
+  const h=store.get(HKEY)||{},days=Object.keys(h).map(Number).sort((a,b)=>a-b);
+  let streak=0,d=h[dayNo]!=null?dayNo:dayNo-1;while(h[d]!=null){streak++;d--}
+  const best=days.length?Math.max(...days.map(d=>h[d])):0;
+  return {played:days.length,streak,best};
+}
+function countdown(){const t=new Date(),m=new Date(t);m.setHours(24,0,0,0);const d=Math.floor((m-t)/1000);return `${Math.floor(d/3600)}h ${Math.floor(d%3600/60)}min`}
+function setLang(l){LANG=l;try{localStorage.setItem('seltentor-lang',l)}catch(e){}applyStatic();hudCache='';home()}
+function applyStatic(){document.documentElement.lang=LANG;$('#note').textContent=L('note')}
+// ---------- Trainings-Sperre ----------
+const FREE_TRAIN=4;
+const PAY_URL='https://paypal.me/gersterdavid/5eur'; // hier den Bezahllink (z. B. Stripe Payment Link) eintragen
+const UNLOCK_SHA='6a2c76f66c374a298ee7e72f9f562b6fa86c32f45f09e094a6a3eb826c38016f';
+const trainUsed=()=>{try{return +localStorage.getItem('ykb-train-used')||0}catch(e){return 0}};
+const isPro=()=>{try{return localStorage.getItem('ykb-pro')==='1'}catch(e){return false}};
+function startTraining(){
+  if(!isPro()&&trainUsed()>=FREE_TRAIN)return paywall();
+  if(!isPro())try{localStorage.setItem('ykb-train-used',String(trainUsed()+1))}catch(e){}
+  start(false);
+}
+async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function paywall(){
+  clearInterval(tick);
+  const buy=/^https:\/\//.test(PAY_URL)?`<a class="buy px" href="${esc(PAY_URL)}" target="_blank" rel="noopener">${L('pwBuy')}</a><p class="hint" style="text-align:center;font-size:18px">${L('pwAfter')}</p>`:`<p class="hint" style="text-align:center">${L('pwSoon')}</p>`;
+  app.innerHTML=`<div class="top px">${homeBtn()}<span>${L('training')}</span><span class="led">${L('locked')}</span></div>
+  <p class="q px" style="text-align:center;color:var(--led)">${L('pwT')}</p>
+  <p class="hint" style="text-align:center">${L('pwTxt')}</p>
+  ${buy}
+  <p class="sub px" style="margin-top:18px">${L('pwCode')}</p>
+  <form id="uf" autocomplete="off"><input id="uc" aria-label="${L('pwPh')}" placeholder="${L('pwPh')}" maxlength="40" autocapitalize="characters" spellcheck="false"><button>OK</button></form>
+  <div id="ufb" class="fb" aria-live="polite"></div>`;
+  bindHome();
+  const uc=$('#uc'),fb=$('#ufb');
+  uc.oninput=()=>{fb.innerHTML='';uc.classList.remove('bad')};
+  $('#uf').onsubmit=async e=>{e.preventDefault();const v=uc.value.trim().toUpperCase();if(!v)return;
+    let ok=false;try{ok=(await sha(v))===UNLOCK_SHA}catch(err){}
+    if(ok){try{localStorage.setItem('ykb-pro','1')}catch(err){}fb.innerHTML=`<div class="px fbq">${L('pwOk')}</div>`;flash();banner(L('pwOk'),'gold');setTimeout(home,1400)}
+    else{fb.innerHTML=`<div class="px nope">${L('pwBad')}</div>`;uc.classList.remove('bad');void uc.offsetWidth;uc.classList.add('bad')}};
+}
+function home(){
+  clearInterval(tick);R=null;busy=false;
+  const done=store.get(DKEY),prog=store.get(PKEY),s=stats();
+  if(done&&typeof done.total==='number'){placeAt(done.total,done.extra||0);const x=shotSpot(S2.ball.x);S2.goal={x:x+92,st:stageAtX(x),wob:0};S2.camT=x-60;if(done.total>0){S2.ball.x=x+108;S2.ball.y=84;S2.player.x=x-4}}
+  else if(prog&&Array.isArray(prog.res))placeAt(prog.total||0,prog.extra||0);
+  else placeAt(0,0);
+  const main=done?`<button class="wide" id="go">${L('seeRes')} (${done.total} P)</button>`
+    :prog&&Array.isArray(prog.res)&&prog.res.length?`<button class="wide" id="go">${L('cont')} (${L('q')} ${Math.min(prog.res.length+1,7)}/7) ▶</button>`
+    :`<button class="wide" id="go">${L('startDay')}</button>`;
+  app.innerHTML=`<div class="top px"><span class="led">${L('day')} #${dayNo}</span><span>${L('homeT')}</span></div>
+  <div class="langrow px"><span>${L('lang')}</span><button type="button" class="mini${LANG==='de'?' on':''}" data-l="de">DE</button><button type="button" class="mini${LANG==='en'?' on':''}" data-l="en">EN</button></div>
+  <p class="q px" style="text-align:center">${L('tag')}</p>
+  <div class="stats px"><div><b class="led">${s.played}</b>${L('played')}</div><div><b class="led">${s.streak}</b>${L('streak')}</div><div><b class="led">${s.best}</b>${L('best')}</div></div>
+  ${main}
+  <button class="wide ghost" id="tr">${L('trainBtn')} · ${isPro()?L('unl'):Math.max(0,FREE_TRAIN-trainUsed())>0?Math.max(0,FREE_TRAIN-trainUsed())+' '+L('left'):'🔒 '+L('locked')}</button>
+  <details class="howto"><summary class="px">${L('rules')}</summary>
+  <ul class="rules">
+    <li>${L('r1')}</li>
+    <li>${L('r2')}</li>
+  </ul>${legend()}
+  <ul class="rules">
+    <li>${L('r3')}</li>
+    <li>${L('r4')}</li>
+    <li>${L('r5')}</li>
+  </ul></details>
+  ${done?`<p class="hint" style="text-align:center" id="cd">${L('nextDay')} ${countdown()}</p>`:''}`;
+  $('#go').onclick=()=>done?end(done,true):start(true);
+  $('#tr').onclick=startTraining;
+  app.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>setLang(b.dataset.l));
+  if(done)tick=setInterval(()=>{const c=$('#cd');if(c)c.textContent=L('nextDay')+' '+countdown()},30000);
+}
+applyStatic();
+home();
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
